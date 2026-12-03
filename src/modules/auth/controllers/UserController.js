@@ -236,6 +236,19 @@ class UserController {
         });
       }
 
+      // 만 14세 미만은 회원가입 불가 (KCP 본인인증 생년월일 기준, KST 만나이)
+      const birthdayForAge =
+        resolvedBirthday ||
+        String(certInfo?.birthday || certInfo?.birth || certInfo?.birth_day || certInfo?.birthDay || '').trim() ||
+        null;
+      if (isUnder14Birthday(birthdayForAge)) {
+        return res.status(400).json({
+          success: false,
+          code: 'UNDERAGE',
+          message: '만 14세 미만은 회원가입이 불가합니다.',
+        });
+      }
+
       // 0. 본인인증 고유값(dupinfo) 중복 확인
       const dupInfo = String(
         mb_dupinfo ||
@@ -1464,6 +1477,28 @@ function getKstDateTimeString() {
 
 function getKstDateString() {
   return getKstDateTimeString().slice(0, 10);
+}
+
+/**
+ * 만 14세 미만 여부 (KST 만나이 기준).
+ * 생년월일을 못 읽으면 false(차단하지 않음) — KCP 생년월일은 YYYYMMDD 8자리.
+ */
+function isUnder14Birthday(value) {
+  const digits = String(value || '').replace(/[^0-9]/g, '');
+  if (digits.length < 8) return false;
+  const y = Number(digits.slice(0, 4));
+  const m = Number(digits.slice(4, 6));
+  const d = Number(digits.slice(6, 8));
+  if (!y || y < 1900 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const birth = new Date(y, m - 1, d);
+  if (birth.getFullYear() !== y || birth.getMonth() !== m - 1 || birth.getDate() !== d) {
+    return false;
+  }
+  const [ty, tm, td] = getKstDateString().split('-').map(Number);
+  const thresholdY = y + 14;
+  if (ty !== thresholdY) return ty < thresholdY;
+  if (tm !== m) return tm < m;
+  return td < d;
 }
 
 function parseMbNickDate(value) {
