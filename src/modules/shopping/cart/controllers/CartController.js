@@ -741,6 +741,51 @@ class CartController {
     return this._shopDefault;
   }
 
+  /**
+   * 상품구입 권한 (웹 `$member['mb_level'] < $default['de_level_sell']` 와 동일).
+   * 회원이 없으면 다른 검증에 맡기고 막지 않는다.
+   */
+  async checkPurchasePermission(mbId) {
+    const shopDefault = await this.ensureShopDefault();
+    const sellRaw = Number(this.bufferToString(shopDefault?.de_level_sell));
+    const levelSell = Number.isFinite(sellRaw) ? sellRaw : 1;
+    const memberLevel = await cartRepository.findMemberLevel(mbId);
+    const allowed = memberLevel == null || memberLevel >= levelSell;
+    return {
+      allowed,
+      level_sell: levelSell,
+      mb_level: memberLevel,
+      message: allowed ? '' : '상품을 구입할 수 있는 권한이 없습니다.',
+    };
+  }
+
+  async getPurchasePermission(req, res) {
+    try {
+      const mbId = String(req.query.mb_id || '').trim();
+      if (!mbId) {
+        return res.status(400).json({ success: false, message: 'mb_id가 필요합니다.' });
+      }
+      const perm = await this.checkPurchasePermission(mbId);
+      return res.json({ success: true, ...perm });
+    } catch (error) {
+      console.error('[getPurchasePermission]', error);
+      return res.status(500).json({
+        success: false,
+        message: '구매 권한 확인 중 오류가 발생했습니다.',
+      });
+    }
+  }
+
+  respondPurchaseForbidden(res, perm) {
+    return res.status(403).json({
+      success: false,
+      error_code: 'PURCHASE_FORBIDDEN',
+      message: perm.message,
+      level_sell: perm.level_sell,
+      mb_level: perm.mb_level,
+    });
+  }
+
   zipDigits(raw) {
     return String(raw || '').replace(/\D/g, '');
   }
@@ -776,6 +821,8 @@ class CartController {
       let odId = this.normalizeOdId(req.body.od_id ?? req.body.odId);
 
       if (!mbId || !itId) return res.status(400).json({ success: false, message: 'mb_id와 it_id가 필요합니다.' });
+      const perm = await this.checkPurchasePermission(mbId);
+      if (!perm.allowed) return this.respondPurchaseForbidden(res, perm);
       const product = await cartRepository.findProductById(itId);
       if (!product) return res.status(404).json({ success: false, message: '제품을 찾을 수 없습니다.' });
       if (this.isTelInquiry(product)) {
@@ -1115,6 +1162,10 @@ class CartController {
 
   async saveHealthProfileCart(req, res) {
     try {
+      if (req.body.mb_id) {
+        const perm = await this.checkPurchasePermission(req.body.mb_id);
+        if (!perm.allowed) return this.respondPurchaseForbidden(res, perm);
+      }
       const odIdRaw = req.body.od_id;
       if (odIdRaw == null) throw new Error('od_id는 필수입니다.');
       const odId = this.normalizeOdId(odIdRaw);
@@ -1174,6 +1225,8 @@ class CartController {
       if (!mbId) {
         return res.status(400).json({ success: false, message: 'mb_id는 필수입니다.' });
       }
+      const perm = await this.checkPurchasePermission(mbId);
+      if (!perm.allowed) return this.respondPurchaseForbidden(res, perm);
 
       const ctStatus = this.normalizeCartStatus(req.body.ct_status);
       const odIdRaw = req.body.od_id;
@@ -1739,6 +1792,16 @@ class CartController {
     if (!ids.length) {
       return { ok: false, message: '결제할 상품이 없습니다.', issues: [], goods_amount: 0 };
     }
+    const perm = await this.checkPurchasePermission(id);
+    if (!perm.allowed) {
+      return {
+        ok: false,
+        message: perm.message,
+        error_code: 'PURCHASE_FORBIDDEN',
+        issues: [],
+        goods_amount: 0,
+      };
+    }
 
     const carts = await cartRepository.findCheckoutCarts(id, ids);
     if (carts.length !== ids.length) {
@@ -1903,8 +1966,9 @@ class CartController {
       }
 
       if (!result.ok) {
-        return res.status(400).json({
+        return res.status(result.error_code === 'PURCHASE_FORBIDDEN' ? 403 : 400).json({
           success: false,
+          error_code: result.error_code,
           message: result.message,
           issues: result.issues,
           goods_amount: result.goods_amount,

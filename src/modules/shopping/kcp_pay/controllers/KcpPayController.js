@@ -84,9 +84,10 @@ class KcpPayController {
       const stockCheck = await cartController.validateCheckoutItems(mbId, cartIds);
 
       if (!stockCheck.ok) {
-        return res.status(400).json({
+        const forbidden = stockCheck.error_code === 'PURCHASE_FORBIDDEN';
+        return res.status(forbidden ? 403 : 400).json({
           success: false,
-          error_code: 'STOCK',
+          error_code: forbidden ? 'PURCHASE_FORBIDDEN' : 'STOCK',
           message: stockCheck.message,
           issues: stockCheck.issues,
         });

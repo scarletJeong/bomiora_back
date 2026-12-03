@@ -4,6 +4,7 @@ const cartController = require('../controllers/CartController');
 
 router.post('/add', (req, res) => cartController.addToCart(req, res));
 router.get('/', (req, res) => cartController.getCart(req, res));
+router.get('/purchase-permission', (req, res) => cartController.getPurchasePermission(req, res));
 router.get('/shipping-cost', (req, res) => cartController.getShippingCost(req, res));
 router.post('/shipping-cost', (req, res) => cartController.getShippingCost(req, res));
 router.post('/send-cost', (req, res) => cartController.updateSendCost(req, res));

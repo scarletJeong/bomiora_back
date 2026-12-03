@@ -41,6 +41,19 @@ const CART_LIST_SELECT = `
 `;
 
 class CartRepository {
+  /** 회원 레벨(mb_level). 회원이 없으면 null. */
+  async findMemberLevel(mbId) {
+    const id = String(mbId || '').trim();
+    if (!id) return null;
+    const [rows] = await pool.query(
+      'SELECT mb_level FROM bomiora_member WHERE mb_id = ? LIMIT 1',
+      [id]
+    );
+    if (!rows.length) return null;
+    const level = Number(rows[0].mb_level);
+    return Number.isFinite(level) ? level : 0;
+  }
+
   async findSendcostByZip(zipcode) {
     const zip = String(zipcode || '').replace(/\D/g, '');
     if (!zip) return null;
