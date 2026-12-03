@@ -169,17 +169,18 @@ class KcpPayRepository {
         const odPlaceholders = oldOdIds.map(() => '?').join(', ');
         await connection.query(
           `UPDATE bomiora_shop_health_profiles_cart
-           SET od_id = ?, hp_mdatetime = NOW()
+           SET od_id = ?, hp_status = ?, hp_output = 'Y', hp_mdatetime = NOW()
            WHERE mb_id = ?
-             AND REPLACE(REPLACE(CAST(od_id AS CHAR), ',', ''), ' ', '') IN (${odPlaceholders})`,
-          [payload.orderId, payload.mbId, ...oldOdIds]
+             AND REPLACE(REPLACE(CAST(od_id AS CHAR), ',', ''), ' ', '') IN (${odPlaceholders})
+             AND hp_status = '쇼핑'`,
+          [payload.orderId, cartStatus, payload.mbId, ...oldOdIds]
         );
       }
       if (itIds.length) {
         const itPlaceholders = itIds.map(() => '?').join(', ');
         await connection.query(
           `UPDATE bomiora_shop_health_profiles_cart
-           SET od_id = ?, hp_mdatetime = NOW()
+           SET od_id = ?, hp_status = ?, hp_output = 'Y', hp_mdatetime = NOW()
            WHERE mb_id = ?
              AND it_id IN (${itPlaceholders})
              AND hp_status = '쇼핑'
@@ -189,7 +190,7 @@ class KcpPayRepository {
                  SELECT o.od_id FROM bomiora_shop_order o WHERE o.mb_id = ?
                )
              )`,
-          [payload.orderId, payload.mbId, ...itIds, payload.mbId]
+          [payload.orderId, cartStatus, payload.mbId, ...itIds, payload.mbId]
         );
       }
 
@@ -291,6 +292,13 @@ class KcpPayRepository {
            SET ct_status = '입금'
            WHERE od_id = ?`,
           [orderId]
+        );
+        await connection.query(
+          `UPDATE bomiora_shop_health_profiles_cart
+           SET hp_status = '입금', hp_output = 'Y', hp_mdatetime = NOW()
+           WHERE REPLACE(REPLACE(CAST(od_id AS CHAR), ',', ''), ' ', '') = ?
+             AND hp_status = '쇼핑'`,
+          [String(orderId).replace(/\D/g, '')]
         );
       }
 
