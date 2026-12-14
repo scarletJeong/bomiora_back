@@ -107,6 +107,26 @@ function canonicalizePublicFileUrl(absoluteUrl) {
   }
 }
 
+/**
+ * HTML/텍스트 안의 옛 이미지 호스트를 본서버 Cafe24로 치환.
+ * DB에 저장된 절대 URL(bomiora0 / bomiora.kr 등) 대응.
+ */
+function rewriteLegacyHostsInText(text) {
+  if (text == null) return text;
+  const raw = String(text);
+  if (!raw) return raw;
+  let origin;
+  try {
+    origin = getImageOrigin();
+  } catch (_) {
+    origin = 'https://bomiora.cafe24.com';
+  }
+  return raw
+    .replace(/https?:\/\/bomiora0\.mycafe24\.com/gi, origin)
+    .replace(/https?:\/\/(?:www\.)?bomiora\.kr/gi, origin)
+    .replace(/https?:\/\/(?:www\.)?bomiora\.net(?=\/data\/)/gi, origin);
+}
+
 module.exports = {
   getSiteOrigin,
   getImageDataBase,
@@ -114,4 +134,5 @@ module.exports = {
   getAdminWebBase,
   toPublicFileUrl,
   canonicalizePublicFileUrl,
+  rewriteLegacyHostsInText,
 };

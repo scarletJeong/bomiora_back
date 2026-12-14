@@ -330,11 +330,18 @@ class ProductController {
     return out;
   }
 
+  rewriteHtmlHosts(value) {
+    const { rewriteLegacyHostsInText } = require('../../../../config/publicUrls');
+    const text = this.bufferToString(value);
+    if (text == null) return null;
+    return rewriteLegacyHostsInText(text);
+  }
+
   toProductDto(row, shopDefault = null) {
     // Buffer를 문자열로 변환
     const itIdStr = this.bufferToString(row.it_id);
     const itKindStr = this.bufferToString(row.it_kind);
-    const itExplain = row.it_explain ?? row.it_explan ?? null;
+    const itExplain = this.rewriteHtmlHosts(row.it_explain ?? row.it_explan ?? null);
     const itSubjectRaw = this.bufferToString(row.it_subject);
     const itSubjectStr =
       itSubjectRaw != null && String(itSubjectRaw).trim() !== ''
@@ -345,22 +352,22 @@ class ProductController {
       itBasicRaw != null && String(itBasicRaw).trim() !== ''
         ? String(itBasicRaw).trim()
         : null;
-    const itPrecautionsRaw = this.bufferToString(row.it_precautions);
+    const itPrecautionsRaw = this.rewriteHtmlHosts(row.it_precautions);
     const itPrecautionsStr =
       itPrecautionsRaw != null && String(itPrecautionsRaw).trim() !== ''
         ? String(itPrecautionsRaw).trim()
         : null;
-    const itBaesongContentRaw = this.bufferToString(row.it_baesong_content);
+    const itBaesongContentRaw = this.rewriteHtmlHosts(row.it_baesong_content);
     const itBaesongContentStr =
       itBaesongContentRaw != null && String(itBaesongContentRaw).trim() !== ''
         ? String(itBaesongContentRaw).trim()
         : null;
-    const itShippingProcessRaw = this.bufferToString(row.it_shipping_process);
+    const itShippingProcessRaw = this.rewriteHtmlHosts(row.it_shipping_process);
     const itShippingProcessStr =
       itShippingProcessRaw != null && String(itShippingProcessRaw).trim() !== ''
         ? String(itShippingProcessRaw).trim()
         : null;
-    const itChangeContentRaw = this.bufferToString(row.it_change_content);
+    const itChangeContentRaw = this.rewriteHtmlHosts(row.it_change_content);
     const itChangeContentStr =
       itChangeContentRaw != null && String(itChangeContentRaw).trim() !== ''
         ? String(itChangeContentRaw).trim()
@@ -392,7 +399,7 @@ class ProductController {
       id: itIdStr,
       name: this.bufferToString(row.it_name),
       // 목록용 짧은 설명(it_basic). 상세 본문은 it_explain → description
-      description: this.bufferToString(itExplain),
+      description: itExplain,
       it_basic: itBasicStr,
       it_subject: itSubjectStr,
       it_precautions: itPrecautionsStr,
@@ -423,7 +430,7 @@ class ProductController {
         it_stock_sms: this._toInt(row.it_stock_sms, 0),
         it_nocoupon: this._toInt(row.it_nocoupon, 0),
         it_use: this.bufferToString(row.it_use),
-        it_explain: this.bufferToString(itExplain),
+        it_explain: itExplain,
         it_subject: itSubjectStr,
         it_basic: itBasicStr,
         it_precautions: itPrecautionsStr,
