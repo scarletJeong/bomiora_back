@@ -215,6 +215,158 @@ async function ensureAppSchema() {
           COMMENT='콘텐츠 추천 이력'`
       );
 
+      // --- 배너 ---
+      await ensureTable(
+        'bm_banner',
+        `CREATE TABLE IF NOT EXISTS \`bm_banner\` (
+          \`id\` INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'PK',
+          \`title\` VARCHAR(255) NOT NULL DEFAULT '' COMMENT '관리용 제목',
+          \`writer_name\` VARCHAR(100) NOT NULL DEFAULT '' COMMENT '등록/수정 관리자명',
+          \`link_url\` VARCHAR(500) NOT NULL DEFAULT '' COMMENT '클릭 시 이동 URL',
+          \`image_path\` VARCHAR(500) NOT NULL DEFAULT '' COMMENT '이미지 경로',
+          \`placement\` VARCHAR(30) NOT NULL DEFAULT 'main' COMMENT '노출 위치',
+          \`target_kind\` VARCHAR(20) NOT NULL DEFAULT 'all' COMMENT '상품 구분',
+          \`sort_order\` INT NOT NULL DEFAULT 0 COMMENT '노출 순서',
+          \`begin_time\` DATETIME NOT NULL DEFAULT '1970-01-01 00:00:00' COMMENT '게시 시작',
+          \`end_time\` DATETIME NOT NULL DEFAULT '2099-12-31 23:59:59' COMMENT '게시 종료',
+          \`is_use\` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '노출 여부',
+          \`is_deleted\` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '삭제 여부',
+          \`created_by\` VARCHAR(100) NOT NULL DEFAULT '' COMMENT '등록자 ID',
+          \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '등록일',
+          \`updated_by\` VARCHAR(100) DEFAULT NULL COMMENT '수정자 ID',
+          \`updated_at\` DATETIME NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일',
+          PRIMARY KEY (\`id\`),
+          KEY \`idx_banner_lookup\` (\`is_deleted\`, \`is_use\`, \`placement\`, \`target_kind\`, \`begin_time\`, \`end_time\`, \`sort_order\`),
+          KEY \`idx_banner_title\` (\`title\`(191))
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='슬라이드 배너'`
+      );
+      await ensureColumn(
+        'bm_banner',
+        'writer_name',
+        `ADD COLUMN writer_name VARCHAR(100) NOT NULL DEFAULT '' COMMENT '등록/수정 관리자명' AFTER title`
+      );
+      await ensureColumn(
+        'bm_banner',
+        'image_path',
+        `ADD COLUMN image_path VARCHAR(500) NOT NULL DEFAULT '' COMMENT '이미지 경로' AFTER link_url`
+      );
+      await ensureColumn(
+        'bm_banner',
+        'placement',
+        `ADD COLUMN placement VARCHAR(30) NOT NULL DEFAULT 'main' COMMENT '노출 위치' AFTER image_path`
+      );
+      await ensureColumn(
+        'bm_banner',
+        'target_kind',
+        `ADD COLUMN target_kind VARCHAR(20) NOT NULL DEFAULT 'all' COMMENT '상품 구분' AFTER placement`
+      );
+
+      // --- 공통 카테고리 ---
+      await ensureTable(
+        'bm_category',
+        `CREATE TABLE IF NOT EXISTS bm_category (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '카테고리 PK',
+          grp VARCHAR(50) NOT NULL COMMENT '카테고리 그룹 (예: faq)',
+          category_name VARCHAR(100) NOT NULL COMMENT '카테고리명',
+          is_use TINYINT(1) NOT NULL DEFAULT 1 COMMENT '사용 여부',
+          created_by VARCHAR(100) NOT NULL DEFAULT '' COMMENT '등록자',
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '등록일',
+          updated_by VARCHAR(100) DEFAULT NULL COMMENT '수정자',
+          updated_at DATETIME NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일',
+          is_deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '삭제 여부',
+          PRIMARY KEY (id),
+          KEY idx_category_grp (grp),
+          KEY idx_category_use (is_use),
+          KEY idx_category_deleted (is_deleted)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='공통 카테고리'`
+      );
+      await ensureColumn(
+        'bm_category',
+        'created_by',
+        `ADD COLUMN created_by VARCHAR(100) NOT NULL DEFAULT '' COMMENT '등록자' AFTER is_use`
+      );
+      await ensureColumn(
+        'bm_category',
+        'created_at',
+        `ADD COLUMN created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '등록일' AFTER created_by`
+      );
+      await ensureColumn(
+        'bm_category',
+        'updated_by',
+        `ADD COLUMN updated_by VARCHAR(100) DEFAULT NULL COMMENT '수정자' AFTER created_at`
+      );
+      await ensureColumn(
+        'bm_category',
+        'updated_at',
+        `ADD COLUMN updated_at DATETIME NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일' AFTER updated_by`
+      );
+      await ensureColumn(
+        'bm_category',
+        'is_deleted',
+        `ADD COLUMN is_deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '삭제 여부'`
+      );
+
+      // --- FAQ ---
+      await ensureTable(
+        'bm_faq',
+        `CREATE TABLE IF NOT EXISTS bm_faq (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'FAQ PK',
+          category VARCHAR(50) NOT NULL COMMENT 'FAQ 카테고리',
+          question VARCHAR(500) NOT NULL COMMENT '질문',
+          answer LONGTEXT NOT NULL COMMENT '답변',
+          view_count INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '조회수',
+          sort_order INT NOT NULL DEFAULT 0 COMMENT '정렬순서',
+          is_pinned TINYINT(1) NOT NULL DEFAULT 0 COMMENT '상단 고정 FAQ 여부',
+          writer_name VARCHAR(100) NOT NULL DEFAULT '' COMMENT '작성자명',
+          created_by VARCHAR(100) NOT NULL DEFAULT '' COMMENT '등록자 ID',
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '등록일',
+          updated_by VARCHAR(100) DEFAULT NULL COMMENT '수정자 ID',
+          updated_at DATETIME NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일',
+          is_deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '삭제 여부',
+          PRIMARY KEY (id),
+          KEY idx_faq_deleted (is_deleted),
+          KEY idx_faq_category (category),
+          KEY idx_faq_sort (sort_order, id),
+          KEY idx_faq_pinned (is_pinned),
+          KEY idx_faq_question_prefix (question(191))
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='FAQ'`
+      );
+      await ensureColumn(
+        'bm_faq',
+        'writer_name',
+        `ADD COLUMN writer_name VARCHAR(100) NOT NULL DEFAULT '' COMMENT '작성자명' AFTER sort_order`
+      );
+      await ensureColumn(
+        'bm_faq',
+        'created_by',
+        `ADD COLUMN created_by VARCHAR(100) NOT NULL DEFAULT '' COMMENT '등록자 ID' AFTER writer_name`
+      );
+      await ensureColumn(
+        'bm_faq',
+        'created_at',
+        `ADD COLUMN created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '등록일' AFTER created_by`
+      );
+      await ensureColumn(
+        'bm_faq',
+        'updated_by',
+        `ADD COLUMN updated_by VARCHAR(100) DEFAULT NULL COMMENT '수정자 ID' AFTER created_at`
+      );
+      await ensureColumn(
+        'bm_faq',
+        'updated_at',
+        `ADD COLUMN updated_at DATETIME NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일' AFTER updated_by`
+      );
+      await ensureColumn(
+        'bm_faq',
+        'is_pinned',
+        `ADD COLUMN is_pinned TINYINT(1) NOT NULL DEFAULT 0 COMMENT '상단 고정 FAQ 여부' AFTER sort_order`
+      );
+      await ensureColumn(
+        'bm_faq',
+        'is_deleted',
+        `ADD COLUMN is_deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '삭제 여부'`
+      );
+
       _ensured = true;
       console.log('[SchemaEnsure] ensureAppSchema 완료');
     } catch (e) {

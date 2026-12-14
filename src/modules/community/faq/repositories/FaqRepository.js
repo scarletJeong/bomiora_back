@@ -10,7 +10,7 @@ class FaqRepository {
     const normalizedCategory = String(category || '').trim();
     const useQuery = String(query || '').trim().length > 0;
     const useCategory =
-      normalizedCategory.isNotEmpty && normalizedCategory !== '전체';
+      normalizedCategory.length > 0 && normalizedCategory !== '전체';
 
     const whereParts = ['is_deleted = 0'];
     const params = [];
@@ -64,7 +64,7 @@ class FaqRepository {
       size: safeSize,
       categories: categoryRows
         .map((r) => (r?.category == null ? '' : String(r.category).trim()))
-        .filter((s) => s.isNotEmpty),
+        .filter((s) => s.length > 0),
     };
   }
 }
