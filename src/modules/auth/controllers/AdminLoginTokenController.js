@@ -30,7 +30,10 @@ function timingSafeEqualString(a, b) {
 }
 
 function adminWebBase() {
-  return String(process.env.ADMIN_WEB_BASE || 'https://bomiora0.mycafe24.com')
+  return String(
+    process.env.ADMIN_WEB_BASE ||
+      require('../../../config/publicUrls').getAdminWebBase()
+  )
     .trim()
     .replace(/\/+$/, '');
 }

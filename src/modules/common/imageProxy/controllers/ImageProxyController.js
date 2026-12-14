@@ -21,13 +21,20 @@ class ImageProxyController {
   isAllowedHost(hostname) {
     const host = String(hostname || '').toLowerCase();
     if (!host) return false;
+    try {
+      const { getImageOrigin } = require('../../../../config/publicUrls');
+      const configured = new URL(getImageOrigin()).hostname.toLowerCase();
+      if (host === configured) return true;
+    } catch (_) {}
     return (
+      host === 'bomiora.cafe24.com' ||
       host === 'bomiora0.mycafe24.com' ||
       host === 'bomiora.kr' ||
       host === 'www.bomiora.kr' ||
       host === 'bomiora.net' ||
       host === 'www.bomiora.net' ||
       host.endsWith('.mycafe24.com') ||
+      host.endsWith('.cafe24.com') ||
       host.endsWith('.godohosting.com') ||
       host === 'localhost' ||
       host === '127.0.0.1'
@@ -46,17 +53,8 @@ class ImageProxyController {
 
   canonicalOriginUrl(url) {
     try {
-      const parsed = new URL(String(url));
-      const host = parsed.hostname.toLowerCase();
-      if (
-        (host === 'bomiora.kr' || host === 'www.bomiora.kr') &&
-        parsed.pathname.toLowerCase().startsWith('/data/editor/')
-      ) {
-        parsed.protocol = 'https:';
-        parsed.hostname = 'bomiora0.mycafe24.com';
-        parsed.port = '';
-      }
-      return parsed.toString();
+      const { canonicalizePublicFileUrl } = require('../../../../config/publicUrls');
+      return canonicalizePublicFileUrl(url);
     } catch (_) {
       return String(url || '');
     }

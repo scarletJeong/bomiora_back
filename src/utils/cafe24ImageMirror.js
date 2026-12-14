@@ -11,7 +11,8 @@ const IMAGE_MIRROR_SECRET = (
 ).trim();
 
 const CAFE24_PUBLIC_BASE = (
-  process.env.CAFE24_IMAGE_PUBLIC_BASE || 'https://bomiora0.mycafe24.com/data'
+  process.env.CAFE24_IMAGE_PUBLIC_BASE ||
+  require('../config/publicUrls').getImageDataBase()
 ).replace(/\/$/, '');
 
 /** Cafe24 data/ 하위 디렉터리 (app_image_mirror.php 화이트리스트와 동일) */

@@ -54,16 +54,17 @@ class EventController {
   }
 
   eventImageUrl(raw) {
+    const { toPublicFileUrl } = require('../../../../config/publicUrls');
     const value = String(raw || '').trim().replace(/^\/+/, '');
     if (!value) return '';
-    if (/^https?:\/\//i.test(value)) return value;
+    if (/^https?:\/\//i.test(value)) return toPublicFileUrl(value);
     if (value.toLowerCase().startsWith('data/event/')) {
-      return `https://bomiora0.mycafe24.com/${value}`;
+      return toPublicFileUrl(value, { underData: false });
     }
     const path = value.toLowerCase().startsWith('event/')
       ? value
       : `event/${value}`;
-    return `https://bomiora0.mycafe24.com/data/${path}`;
+    return toPublicFileUrl(path, { underData: true });
   }
 
   async warmPublicCaches() {

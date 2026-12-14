@@ -28,13 +28,14 @@ class AnnouncementController {
   }
 
   announcementImageUrl(raw) {
+    const { toPublicFileUrl } = require('../../../../config/publicUrls');
     const value = String(raw || '').trim().replace(/^\/+/, '');
     if (!value) return '';
-    if (/^https?:\/\//i.test(value)) return value;
+    if (/^https?:\/\//i.test(value)) return toPublicFileUrl(value);
     const path = value.toLowerCase().startsWith('data/')
       ? value
       : `data/${value}`;
-    return `https://bomiora0.mycafe24.com/${path}`;
+    return toPublicFileUrl(path, { underData: false });
   }
 
   async warmPublicCaches() {
