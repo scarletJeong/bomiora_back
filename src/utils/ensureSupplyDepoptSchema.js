@@ -1,4 +1,4 @@
-const pool = require('../../config/database');
+const pool = require('../config/database');
 
 let _ensured = false;
 let _ensuring = null;

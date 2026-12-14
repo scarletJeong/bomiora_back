@@ -253,31 +253,39 @@ class ProductRepository {
    */
   async findDisplayedProducts(section, safeLimit, options = {}) {
     const excludeShake = options.excludeShake !== false;
-    const [registered] = await pool.query(
-      `SELECT COUNT(*) AS cnt
-         FROM bomiora_shop_item_display
-        WHERE section = ? AND use_yn = 1`,
-      [section]
-    );
-    const count = Number(registered[0]?.cnt || 0);
-    if (count <= 0) return null;
+    try {
+      const [registered] = await pool.query(
+        `SELECT COUNT(*) AS cnt
+           FROM bomiora_shop_item_display
+          WHERE section = ? AND use_yn = 1`,
+        [section]
+      );
+      const count = Number(registered[0]?.cnt || 0);
+      if (count <= 0) return null;
 
-    const columns = qualifyHomeCardColumns('i');
-    const shakeSql = excludeShake ? "AND i.ca_id <> 'a0'" : '';
-    const [rows] = await pool.query(
-      `SELECT ${columns}
-         FROM bomiora_shop_item_display d
-         INNER JOIN bomiora_shop_item_new i ON i.it_id = d.it_id
-        WHERE d.section = ?
-          AND d.use_yn = 1
-          AND i.it_use = '1'
-          AND IFNULL(i.it_nolist, 0) = 0
-          ${shakeSql}
-        ORDER BY d.sort_order ASC, d.id ASC
-        LIMIT ${safeLimit}`,
-      [section]
-    );
-    return rows;
+      const columns = qualifyHomeCardColumns('i');
+      const shakeSql = excludeShake ? "AND i.ca_id <> 'a0'" : '';
+      const [rows] = await pool.query(
+        `SELECT ${columns}
+           FROM bomiora_shop_item_display d
+           INNER JOIN bomiora_shop_item_new i ON i.it_id = d.it_id
+          WHERE d.section = ?
+            AND d.use_yn = 1
+            AND i.it_use = '1'
+            AND IFNULL(i.it_nolist, 0) = 0
+            ${shakeSql}
+          ORDER BY d.sort_order ASC, d.id ASC
+          LIMIT ${safeLimit}`,
+        [section]
+      );
+      return rows;
+    } catch (e) {
+      // 테이블/컬럼 미생성 시 기존 it_type 조회로 폴백
+      if (e && (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_FIELD_ERROR')) {
+        return null;
+      }
+      throw e;
+    }
   }
 
   /**

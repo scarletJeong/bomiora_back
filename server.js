@@ -232,48 +232,47 @@ app.listen(PORT, () => {
     console.warn('[DepositExpiryScheduler] 시작 스킵:', e.message);
   }
 
-  try {
-    require('./src/modules/user/coupon/repositories/CouponRepository')
-      .ensureCancelRestoredColumn()
-      .catch((e) => console.warn('[SchemaEnsure] cp_cancel_restored 스킵:', e.message));
-  } catch (e) {
-    console.warn('[SchemaEnsure] cp_cancel_restored 로드 스킵:', e.message);
-  }
+  // 앱 필수 테이블·컬럼 먼저 보장 (본서버 스키마 갭 보정)
+  const runBootSchema = async () => {
+    try {
+      await require('./src/utils/ensureAppSchema').ensureAppSchema();
+    } catch (e) {
+      console.warn('[SchemaEnsure] ensureAppSchema 스킵:', e.message);
+    }
 
-  // 종속옵션·연결상품 스키마 보장
-  try {
-    require('./src/utils/ensureSupplyDepoptSchema')
-      .ensureSupplyDepoptSchema()
-      .catch((e) => console.warn('[SchemaEnsure] 스킵:', e.message));
-  } catch (e) {
-    console.warn('[SchemaEnsure] 로드 스킵:', e.message);
-  }
+    try {
+      await require('./src/modules/user/coupon/repositories/CouponRepository')
+        .ensureCancelRestoredColumn();
+    } catch (e) {
+      console.warn('[SchemaEnsure] cp_cancel_restored 스킵:', e.message);
+    }
 
-  // 환불계좌 조회용 커버링 인덱스 (있으면 skip)
-  try {
-    require('./database/ensure_member_refund_index')
-      .ensureMemberRefundIndex()
-      .catch((e) => console.warn('[RefundIndex] 스킵:', e.message));
-  } catch (e) {
-    console.warn('[RefundIndex] 로드 스킵:', e.message);
-  }
+    try {
+      await require('./src/utils/ensureSupplyDepoptSchema').ensureSupplyDepoptSchema();
+    } catch (e) {
+      console.warn('[SchemaEnsure] supply/depopt 스킵:', e.message);
+    }
 
-  // 회원 리뷰 목록 (mb_id, is_id)
-  try {
-    require('./database/ensure_review_member_index')
-      .ensureReviewMemberIndex()
-      .catch((e) => console.warn('[ReviewIndex] 스킵:', e.message));
-  } catch (e) {
-    console.warn('[ReviewIndex] 로드 스킵:', e.message);
-  }
+    try {
+      await require('./database/ensure_member_refund_index').ensureMemberRefundIndex();
+    } catch (e) {
+      console.warn('[RefundIndex] 스킵:', e.message);
+    }
 
-  try {
-    require('./database/ensure_list_indexes')
-      .ensureListIndexes()
-      .catch((e) => console.warn('[ListIndex] 스킵:', e.message));
-  } catch (e) {
-    console.warn('[ListIndex] 로드 스킵:', e.message);
-  }
+    try {
+      await require('./database/ensure_review_member_index').ensureReviewMemberIndex();
+    } catch (e) {
+      console.warn('[ReviewIndex] 스킵:', e.message);
+    }
+
+    try {
+      await require('./database/ensure_list_indexes').ensureListIndexes();
+    } catch (e) {
+      console.warn('[ListIndex] 스킵:', e.message);
+    }
+  };
+
+  runBootSchema().catch((e) => console.warn('[SchemaEnsure] boot 실패:', e.message));
 });
 
 module.exports = app;
