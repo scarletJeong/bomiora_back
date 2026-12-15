@@ -510,11 +510,28 @@ class ReviewController {
         is_img8: imageOrEmpty(7),
         is_img9: imageOrEmpty(8),
         is_img10: imageOrEmpty(9),
-        is_birthday: req.body.isBirthday || null,
-        is_weight: req.body.isWeight || null,
-        is_height: req.body.isHeight || null,
-        is_pay_mthod: req.body.isPayMthod || null,
-        is_outage_num: req.body.isOutageNum || null
+        // Cafe24 NOT NULL 컬럼 — 미입력이면 빈 문자열/0 (NULL 금지)
+        is_birthday:
+          req.body.isBirthday != null && String(req.body.isBirthday).trim() !== ''
+            ? String(req.body.isBirthday).trim()
+            : '',
+        is_weight:
+          req.body.isWeight != null && String(req.body.isWeight).trim() !== ''
+            ? String(req.body.isWeight).trim()
+            : '',
+        is_height:
+          req.body.isHeight != null && String(req.body.isHeight).trim() !== ''
+            ? String(req.body.isHeight).trim()
+            : '',
+        is_pay_mthod: (() => {
+          const raw =
+            req.body.isPayMthod != null ? String(req.body.isPayMthod).trim() : '';
+          return raw === 'group' || raw === 'solo' ? raw : 'solo';
+        })(),
+        is_outage_num:
+          req.body.isOutageNum != null && String(req.body.isOutageNum).trim() !== ''
+            ? String(req.body.isOutageNum).trim().slice(0, 3)
+            : '0',
       });
 
       this._invalidateMemberReviewList(mbId);

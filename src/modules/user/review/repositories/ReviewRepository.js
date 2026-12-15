@@ -175,6 +175,14 @@ class ReviewRepository {
 
   async create(fields) {
     const textOrEmpty = (v) => (v == null ? '' : String(v));
+    const payMethod = (() => {
+      const raw = textOrEmpty(fields.is_pay_mthod).trim();
+      return raw === 'group' || raw === 'solo' ? raw : 'solo';
+    })();
+    const outage = (() => {
+      const raw = textOrEmpty(fields.is_outage_num).trim();
+      return raw ? raw.slice(0, 3) : '0';
+    })();
     const [result] = await pool.query(
       `INSERT INTO bomiora_shop_item_use
       (mb_id, od_id, it_id, is_name, is_time, is_confirm, is_score1, is_score2, is_score3, is_score4, total_is_score, is_rvkind, is_recommend, is_good,
@@ -189,8 +197,15 @@ class ReviewRepository {
         textOrEmpty(fields.is_positive_review_text),
         textOrEmpty(fields.is_negative_review_text),
         textOrEmpty(fields.is_more_review_text),
-        fields.is_img1, fields.is_img2, fields.is_img3, fields.is_img4, fields.is_img5, fields.is_img6, fields.is_img7, fields.is_img8, fields.is_img9, fields.is_img10,
-        fields.is_birthday, fields.is_weight, fields.is_height, fields.is_pay_mthod, fields.is_outage_num
+        textOrEmpty(fields.is_img1), textOrEmpty(fields.is_img2), textOrEmpty(fields.is_img3),
+        textOrEmpty(fields.is_img4), textOrEmpty(fields.is_img5), textOrEmpty(fields.is_img6),
+        textOrEmpty(fields.is_img7), textOrEmpty(fields.is_img8), textOrEmpty(fields.is_img9),
+        textOrEmpty(fields.is_img10),
+        textOrEmpty(fields.is_birthday),
+        textOrEmpty(fields.is_weight),
+        textOrEmpty(fields.is_height),
+        payMethod,
+        outage,
       ]
     );
 

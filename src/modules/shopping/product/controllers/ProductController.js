@@ -317,6 +317,11 @@ class ProductController {
   buildCertifications(row) {
     const labels = ProductController.CERTIFICATION_LABELS;
     const out = [];
+    let imageOrigin = 'https://bomiora.cafe24.com';
+    try {
+      const { getImageOrigin } = require('../../../../config/publicUrls');
+      imageOrigin = getImageOrigin() || imageOrigin;
+    } catch (_) {}
     for (let i = 1; i <= 10; i += 1) {
       const raw = row[`it_certification${i}`];
       const on = Number(raw) === 1 || String(raw).trim() === '1';
@@ -324,7 +329,8 @@ class ProductController {
       out.push({
         id: i,
         label: labels[i] || `기관${i}`,
-        imageUrl: `https://bomiora.net/img/detail/agency${i}.png`,
+        // bomiora.net/img 는 SPA HTML → Cafe24 정적 PNG
+        imageUrl: `${imageOrigin}/img/detail/agency${i}.png`,
       });
     }
     return out;
