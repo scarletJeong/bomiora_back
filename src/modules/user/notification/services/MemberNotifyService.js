@@ -83,22 +83,49 @@ async function sendToMember(mbId, options = {}) {
       }
     }
 
+    const payloadData = {
+      type,
+      ...Object.fromEntries(
+        Object.entries(data).map(([k, v]) => [k, v == null ? '' : String(v)])
+      ),
+    };
+    const notificationId = String(
+      payloadData.notification_id ||
+        payloadData.noti_id ||
+        payloadData.id ||
+        `${type || 'push'}_${Date.now()}`
+    ).trim();
+    const linkId =
+      payloadData.od_id ||
+      payloadData.order_number ||
+      payloadData.wr_id ||
+      payloadData.cp_id ||
+      payloadData.po_id ||
+      null;
+    try {
+      await notificationRepository.upsertInboxItem({
+        mbId: safeMbId,
+        notificationId,
+        type,
+        title,
+        body,
+        linkId,
+      });
+    } catch (e) {
+      console.warn('[MemberNotify] inbox upsert 실패:', e?.message || e);
+    }
+
     const tokens = normalizeTokens(
       await notificationRepository.findTokensByMbId(safeMbId)
     );
     if (!tokens.length) {
-      return { success: true, skipped: true, reason: 'no_fcm_tokens' };
+      return { success: true, skipped: true, reason: 'no_fcm_tokens', inbox: true };
     }
 
     const payload = {
       title,
       body,
-      data: {
-        type,
-        ...Object.fromEntries(
-          Object.entries(data).map(([k, v]) => [k, v == null ? '' : String(v)])
-        ),
-      },
+      data: payloadData,
     };
 
     const result = await fcmPushService.sendMulticast(tokens, payload);

@@ -103,6 +103,82 @@ class NotificationRepository {
     const row = await this.findSettingsByMbId(mbId);
     return !!row;
   }
+
+  /** 알림 인박스 upsert (푸시 발송 시 서버 보관) */
+  async upsertInboxItem({
+    mbId,
+    notificationId,
+    type = '',
+    category = '',
+    title = '',
+    body = '',
+    linkId = null,
+  }) {
+    const id = String(mbId || '').trim();
+    const notiId = String(notificationId || '').trim();
+    if (!id || !notiId) return false;
+    await pool.query(
+      `INSERT INTO bomiora_member_notification
+        (mb_id, notification_id, type, category, title, body, link_id, is_read, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, NOW())
+       ON DUPLICATE KEY UPDATE
+         type = VALUES(type),
+         category = VALUES(category),
+         title = VALUES(title),
+         body = VALUES(body),
+         link_id = VALUES(link_id)`,
+      [
+        id,
+        notiId.slice(0, 100),
+        String(type || '').slice(0, 32),
+        String(category || '').slice(0, 50),
+        String(title || '').slice(0, 255),
+        body == null ? '' : String(body),
+        linkId == null || linkId === '' ? null : String(linkId).slice(0, 100),
+      ]
+    );
+    return true;
+  }
+
+  async listInbox(mbId, limit = 10) {
+    const id = String(mbId || '').trim();
+    if (!id) return [];
+    const safeLimit = Math.min(Math.max(Number(limit) || 10, 1), 100);
+    const [rows] = await pool.query(
+      `SELECT notification_id, type, category, title, body, link_id, is_read, created_at
+         FROM bomiora_member_notification
+        WHERE mb_id = ?
+        ORDER BY created_at DESC, id DESC
+        LIMIT ?`,
+      [id, safeLimit]
+    );
+    return rows;
+  }
+
+  async markInboxRead(mbId, notificationId) {
+    const id = String(mbId || '').trim();
+    const notiId = String(notificationId || '').trim();
+    if (!id || !notiId) return false;
+    const [result] = await pool.query(
+      `UPDATE bomiora_member_notification
+          SET is_read = 1
+        WHERE mb_id = ? AND notification_id = ?`,
+      [id, notiId]
+    );
+    return result.affectedRows > 0;
+  }
+
+  async deleteInboxItem(mbId, notificationId) {
+    const id = String(mbId || '').trim();
+    const notiId = String(notificationId || '').trim();
+    if (!id || !notiId) return false;
+    const [result] = await pool.query(
+      `DELETE FROM bomiora_member_notification
+        WHERE mb_id = ? AND notification_id = ?`,
+      [id, notiId]
+    );
+    return result.affectedRows > 0;
+  }
 }
 
 module.exports = new NotificationRepository();

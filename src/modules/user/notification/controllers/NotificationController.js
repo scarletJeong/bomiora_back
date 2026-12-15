@@ -143,6 +143,136 @@ class NotificationController {
     }
   }
 
+  categoryFromType(type) {
+    switch (String(type || '').toLowerCase()) {
+      case 'login':
+        return '로그인';
+      case 'contact':
+      case 'inquiry':
+      case 'qna':
+        return '1:1문의';
+      case 'review':
+        return '리뷰';
+      case 'point':
+        return '포인트 적립';
+      case 'coupon':
+        return '쿠폰';
+      case 'announcement':
+      case 'notice':
+        return '공지사항';
+      case 'event':
+        return '이벤트';
+      default:
+        return '알림';
+    }
+  }
+
+  asText(value) {
+    if (value == null) return '';
+    if (Buffer.isBuffer(value)) return value.toString('utf8');
+    if (typeof value === 'object' && value.type === 'Buffer' && Array.isArray(value.data)) {
+      return Buffer.from(value.data).toString('utf8');
+    }
+    return String(value);
+  }
+
+  toInboxItem(row) {
+    const type = this.asText(row.type);
+    const category = this.asText(row.category) || this.categoryFromType(type);
+    return {
+      id: this.asText(row.notification_id),
+      notification_id: this.asText(row.notification_id),
+      type,
+      category,
+      title: this.asText(row.title),
+      body: this.asText(row.body),
+      description: this.asText(row.body),
+      link_id: this.asText(row.link_id) || null,
+      is_read: row.is_read === 1 || row.is_read === true || row.is_read === '1',
+      created_at: row.created_at,
+    };
+  }
+
+  /** GET /api/user/notifications?mb_id=&limit= */
+  async listNotifications(req, res) {
+    try {
+      const mbId = normalizeMbId(req);
+      if (!mbId) {
+        return res.status(400).json({ success: false, message: 'mb_id가 필요합니다.' });
+      }
+      const limit = Number(req.query?.limit || 10);
+      const rows = await notificationRepository.listInbox(mbId, limit);
+      res.set('Cache-Control', 'private, max-age=15');
+      return res.json({
+        success: true,
+        data: rows.map((row) => this.toInboxItem(row)),
+      });
+    } catch (error) {
+      console.error('[NotificationController] listNotifications:', error);
+      return res.status(500).json({
+        success: false,
+        message: `알림 목록 조회 실패: ${error.message}`,
+      });
+    }
+  }
+
+  /** POST /api/user/notifications/read */
+  async markNotificationRead(req, res) {
+    try {
+      const mbId = normalizeMbId(req);
+      const notificationId = (
+        req.body?.notification_id ||
+        req.body?.notificationId ||
+        req.body?.id ||
+        ''
+      )
+        .toString()
+        .trim();
+      if (!mbId) {
+        return res.status(400).json({ success: false, message: 'mb_id가 필요합니다.' });
+      }
+      if (!notificationId) {
+        return res.status(400).json({ success: false, message: 'notification_id가 필요합니다.' });
+      }
+      await notificationRepository.markInboxRead(mbId, notificationId);
+      return res.json({ success: true });
+    } catch (error) {
+      console.error('[NotificationController] markNotificationRead:', error);
+      return res.status(500).json({
+        success: false,
+        message: `알림 읽음 처리 실패: ${error.message}`,
+      });
+    }
+  }
+
+  /** DELETE /api/user/notifications/:notificationId */
+  async deleteNotification(req, res) {
+    try {
+      const mbId = normalizeMbId(req);
+      const notificationId = (
+        req.params?.notificationId ||
+        req.body?.notification_id ||
+        ''
+      )
+        .toString()
+        .trim();
+      if (!mbId) {
+        return res.status(400).json({ success: false, message: 'mb_id가 필요합니다.' });
+      }
+      if (!notificationId) {
+        return res.status(400).json({ success: false, message: 'notification_id가 필요합니다.' });
+      }
+      await notificationRepository.deleteInboxItem(mbId, notificationId);
+      return res.json({ success: true });
+    } catch (error) {
+      console.error('[NotificationController] deleteNotification:', error);
+      return res.status(500).json({
+        success: false,
+        message: `알림 삭제 실패: ${error.message}`,
+      });
+    }
+  }
+
   /**
    * POST /api/user/fcm-test (개발용 — title/body/data 로 본인에게 테스트 푸시)
    */
