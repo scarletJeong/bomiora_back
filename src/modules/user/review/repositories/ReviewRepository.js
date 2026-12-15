@@ -131,12 +131,24 @@ class ReviewRepository {
     if (!ids.length) return map;
 
     const ph = ids.map(() => '?').join(', ');
-    const [rows] = await pool.query(
-      `SELECT CAST(od_id AS CHAR) AS od_id, CAST(it_id AS CHAR) AS it_id
-       FROM bomiora_shop_item_use
-       WHERE mb_id = ? AND od_id IN (${ph})`,
-      [mbId, ...ids]
-    );
+    let rows;
+    try {
+      [rows] = await pool.query(
+        `SELECT CAST(od_id AS CHAR) AS od_id, CAST(it_id AS CHAR) AS it_id
+         FROM bomiora_shop_item_use
+         WHERE mb_id = ? AND od_id IN (${ph})`,
+        [mbId, ...ids]
+      );
+    } catch (error) {
+      // 본서버 구스키마에 od_id 없으면 주문목록 전체를 깨지 않도록 빈 맵 반환
+      if (error && error.code === 'ER_BAD_FIELD_ERROR') {
+        console.warn(
+          '[ReviewRepository] bomiora_shop_item_use.od_id 없음 — 리뷰 맵 생략'
+        );
+        return map;
+      }
+      throw error;
+    }
     rows.forEach((row) => {
       const odId = row.od_id != null ? String(row.od_id).trim() : '';
       const itId = this.normalizeItId(row.it_id);
