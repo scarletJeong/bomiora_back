@@ -71,6 +71,89 @@ async function ensureAppSchema() {
         `ADD COLUMN it_flutter_image_url varchar(500) NULL DEFAULT NULL COMMENT 'Flutter 상품 이미지 폴더/URL'`
       );
 
+      // --- 찜 / 배송지 ---
+      await ensureColumn(
+        'bomiora_shop_wish',
+        'wi_it_kind',
+        `ADD COLUMN wi_it_kind VARCHAR(32) NOT NULL DEFAULT '' COMMENT '찜 유형 prescription|general|content' AFTER it_id`
+      );
+      await ensureColumn(
+        'bomiora_shop_order_address',
+        'ad_memo',
+        `ADD COLUMN ad_memo VARCHAR(255) NOT NULL DEFAULT '' COMMENT '배송 요청사항' AFTER ad_jibeon`
+      );
+
+      // --- 상품평(리뷰) ---
+      await ensureColumn(
+        'bomiora_shop_item_use',
+        'od_id',
+        `ADD COLUMN od_id VARCHAR(32) NOT NULL DEFAULT '' COMMENT '주문번호' AFTER mb_id`
+      );
+      await ensureColumn(
+        'bomiora_shop_item_use',
+        'total_is_score',
+        `ADD COLUMN total_is_score DECIMAL(3,1) NULL DEFAULT NULL COMMENT '상품만족도 0.1~5' AFTER is_score4`
+      );
+
+      // --- 1:1 문의 종료 플래그 ---
+      await ensureColumn(
+        'bomiora_write_online',
+        'is_closed',
+        `ADD COLUMN is_closed TINYINT(1) NOT NULL DEFAULT 0 COMMENT '문의 종료 여부' AFTER wr_10`
+      );
+
+      // --- 알림 인박스 ---
+      await ensureTable(
+        'bomiora_member_notification',
+        `CREATE TABLE IF NOT EXISTS \`bomiora_member_notification\` (
+          \`id\` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+          \`mb_id\` VARCHAR(20) NOT NULL DEFAULT '' COMMENT '회원 ID',
+          \`notification_id\` VARCHAR(100) NOT NULL DEFAULT '' COMMENT '클라이언트 안정 ID',
+          \`type\` VARCHAR(32) NOT NULL DEFAULT '' COMMENT 'point|coupon|review|contact 등',
+          \`category\` VARCHAR(50) NOT NULL DEFAULT '' COMMENT '표시용 카테고리',
+          \`title\` VARCHAR(255) NOT NULL DEFAULT '',
+          \`body\` TEXT NULL,
+          \`link_id\` VARCHAR(100) DEFAULT NULL COMMENT '주문/문의/쿠폰 등 연결 ID',
+          \`is_read\` TINYINT(1) NOT NULL DEFAULT 0,
+          \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (\`id\`),
+          UNIQUE KEY \`uk_mb_notification\` (\`mb_id\`, \`notification_id\`),
+          KEY \`idx_mb_created\` (\`mb_id\`, \`created_at\`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='회원 알림 인박스'`
+      );
+
+      // --- 문진표 ---
+      await ensureColumn(
+        'bomiora_member_health_profiles',
+        'answer_10_2',
+        `ADD COLUMN answer_10_2 VARCHAR(512) NULL DEFAULT NULL COMMENT '주로 하는 운동(종목)' AFTER answer_10`
+      );
+      await ensureColumn(
+        'bomiora_member_health_profiles',
+        'answer_7_1',
+        `ADD COLUMN answer_7_1 VARCHAR(255) NULL DEFAULT NULL COMMENT '문진 추가답변' AFTER answer_7`
+      );
+      await ensureColumn(
+        'bomiora_member_health_profiles',
+        'answer_13_period',
+        `ADD COLUMN answer_13_period VARCHAR(255) NULL DEFAULT NULL AFTER answer_13`
+      );
+      await ensureColumn(
+        'bomiora_member_health_profiles',
+        'answer_13_dosage',
+        `ADD COLUMN answer_13_dosage VARCHAR(255) NULL DEFAULT NULL AFTER answer_13_period`
+      );
+      await ensureColumn(
+        'bomiora_member_health_profiles',
+        'answer_13_medicine',
+        `ADD COLUMN answer_13_medicine VARCHAR(512) NULL DEFAULT NULL AFTER answer_13_dosage`
+      );
+      await ensureColumn(
+        'bomiora_member_health_profiles',
+        'answer_13_sideeffect',
+        `ADD COLUMN answer_13_sideeffect VARCHAR(512) NULL DEFAULT NULL AFTER answer_13_medicine`
+      );
+
       // --- 홈 섹션 노출 ---
       await ensureTable(
         'bomiora_shop_item_display',
