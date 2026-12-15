@@ -27,34 +27,45 @@ class HealthProfileController {
     return unique.join('|');
   }
 
+  /** Cafe24 바이너리/latin1 varchar → mysql2 Buffer JSON 방지 */
+  asText(value) {
+    if (value == null) return '';
+    if (Buffer.isBuffer(value)) return value.toString('utf8');
+    if (typeof value === 'object' && value.type === 'Buffer' && Array.isArray(value.data)) {
+      return Buffer.from(value.data).toString('utf8');
+    }
+    return String(value);
+  }
+
   toResponse(row) {
     if (!row) return null;
+    const t = (v) => this.asText(v);
     return {
       pfNo: row.pf_no,
-      mbId: row.mb_id,
-      answer1: row.answer_1,
-      answer2: row.answer_2,
-      answer3: row.answer_3,
-      answer4: row.answer_4,
-      answer5: row.answer_5,
-      answer6: row.answer_6,
-      answer7: row.answer_7,
-      answer8: row.answer_8,
-      answer9: row.answer_9,
-      answer10: row.answer_10,
-      answer102: row.answer_10_2 ?? '',
-      answer11: row.answer_11,
-      answer12: row.answer_12,
-      answer13: row.answer_13,
-      answer13Period: row.answer_13_period,
-      answer13Dosage: row.answer_13_dosage,
-      answer13Medicine: row.answer_13_medicine,
-      answer71: row.answer_7_1,
-      answer13Sideeffect: row.answer_13_sideeffect,
+      mbId: t(row.mb_id),
+      answer1: t(row.answer_1),
+      answer2: t(row.answer_2),
+      answer3: t(row.answer_3),
+      answer4: t(row.answer_4),
+      answer5: t(row.answer_5),
+      answer6: t(row.answer_6),
+      answer7: t(row.answer_7),
+      answer8: t(row.answer_8),
+      answer9: t(row.answer_9),
+      answer10: t(row.answer_10),
+      answer102: t(row.answer_10_2),
+      answer11: t(row.answer_11),
+      answer12: t(row.answer_12),
+      answer13: t(row.answer_13),
+      answer13Period: t(row.answer_13_period),
+      answer13Dosage: t(row.answer_13_dosage),
+      answer13Medicine: t(row.answer_13_medicine),
+      answer71: t(row.answer_7_1),
+      answer13Sideeffect: t(row.answer_13_sideeffect),
       pfWdatetime: row.pf_wdatetime,
       pfMdatetime: row.pf_mdatetime,
-      pfIp: row.pf_ip,
-      pfMemo: row.pf_memo
+      pfIp: t(row.pf_ip),
+      pfMemo: t(row.pf_memo),
     };
   }
 
