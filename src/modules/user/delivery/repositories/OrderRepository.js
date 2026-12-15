@@ -23,6 +23,26 @@ class OrderRepository {
     return String(value);
   }
 
+  /** 우편번호 → od_zip1(3) / od_zip2(나머지). 5자리가 zip1에만 있어도 분리. */
+  splitZipParts(zip1, zip2) {
+    const digits = `${this.bufferToString(zip1)}${this.bufferToString(zip2)}`.replace(
+      /\D/g,
+      ''
+    );
+    if (!digits) return { zip1: '', zip2: '' };
+    if (digits.length >= 5) {
+      return { zip1: digits.slice(0, 3), zip2: digits.slice(3) };
+    }
+    return { zip1: digits, zip2: '' };
+  }
+
+  /** 웹과 동일: R|N. J(다음 지번) → N. */
+  normalizeAddrJibeon(value) {
+    let j = this.bufferToString(value).trim().toUpperCase();
+    if (j === 'J') j = 'N';
+    return j === 'N' || j === 'R' ? j : '';
+  }
+
   buildStatusFilter(status) {
     switch (status) {
       case 'payment':
@@ -756,6 +776,7 @@ class OrderRepository {
   }
 
   async updateOrderAddress(odId, mbId, address) {
+    const zip = this.splitZipParts(address.ad_zip1, address.ad_zip2);
     const [result] = await pool.query(
       `UPDATE bomiora_shop_order
        SET od_name = ?, od_tel = ?, od_hp = ?, od_zip1 = ?, od_zip2 = ?,
@@ -765,12 +786,12 @@ class OrderRepository {
         address.ad_name || '',
         address.ad_tel || '',
         address.ad_hp || '',
-        address.ad_zip1 || '',
-        address.ad_zip2 || '',
+        zip.zip1,
+        zip.zip2,
         address.ad_addr1 || '',
         address.ad_addr2 || '',
         address.ad_addr3 || '',
-        address.ad_jibeon || '',
+        this.normalizeAddrJibeon(address.ad_jibeon),
         odId,
         mbId
       ]
@@ -841,22 +862,34 @@ class OrderRepository {
 
       const addr = addrRows[0];
 
-      // 3. 주문 주소 업데이트
+      // 3. 주문 주소 업데이트 (addr1=기본, addr2=상세, zip 3+2, jibeon=R|N)
+      const zip = this.splitZipParts(addr.ad_zip1, addr.ad_zip2);
       await conn.query(
         `UPDATE bomiora_shop_order
          SET od_name = ?, od_tel = ?, od_hp = ?, od_zip1 = ?, od_zip2 = ?,
-             od_addr1 = ?, od_addr2 = ?, od_addr3 = ?, od_addr_jibeon = ?
+             od_addr1 = ?, od_addr2 = ?, od_addr3 = ?, od_addr_jibeon = ?,
+             od_b_name = ?, od_b_tel = ?, od_b_hp = ?, od_b_zip1 = ?, od_b_zip2 = ?,
+             od_b_addr1 = ?, od_b_addr2 = ?, od_b_addr3 = ?, od_b_addr_jibeon = ?
          WHERE od_id = ? AND mb_id = ?`,
         [
           this.bufferToString(addr.ad_name) || '',
           this.bufferToString(addr.ad_tel) || '',
           this.bufferToString(addr.ad_hp) || '',
-          this.bufferToString(addr.ad_zip1) || '',
-          this.bufferToString(addr.ad_zip2) || '',
+          zip.zip1,
+          zip.zip2,
           this.bufferToString(addr.ad_addr1) || '',
           this.bufferToString(addr.ad_addr2) || '',
           this.bufferToString(addr.ad_addr3) || '',
-          this.bufferToString(addr.ad_jibeon) || '',
+          this.normalizeAddrJibeon(addr.ad_jibeon),
+          this.bufferToString(addr.ad_name) || '',
+          this.bufferToString(addr.ad_tel) || '',
+          this.bufferToString(addr.ad_hp) || '',
+          zip.zip1,
+          zip.zip2,
+          this.bufferToString(addr.ad_addr1) || '',
+          this.bufferToString(addr.ad_addr2) || '',
+          this.bufferToString(addr.ad_addr3) || '',
+          this.normalizeAddrJibeon(addr.ad_jibeon),
           odId,
           mbId
         ]
