@@ -10,6 +10,7 @@ class AddressRepository {
   }
 
   async findByMbId(mbId) {
+    await this.ensureDefault(mbId);
     const [rows] = await pool.query(
       `SELECT ad_id, mb_id, ad_subject, ad_default, ad_name, ad_tel, ad_hp,
               ad_zip1, ad_zip2, ad_addr1, ad_addr2, ad_addr3, ad_jibeon, ad_memo
@@ -21,19 +22,37 @@ class AddressRepository {
     return rows;
   }
 
+  /**
+   * 기본배송지 보장.
+   * - 배송지가 1개면 그 카드는 무조건 ad_default=1
+   * - 여러 개인데 기본이 없으면 최신(ad_id DESC) 1건을 기본으로
+   */
   async ensureDefault(mbId) {
     const [rows] = await pool.query(
-      'SELECT ad_id FROM bomiora_shop_order_address WHERE mb_id = ? AND ad_default = 1 LIMIT 1',
+      `SELECT ad_id, IFNULL(ad_default, 0) AS ad_default
+         FROM bomiora_shop_order_address
+        WHERE mb_id = ?
+        ORDER BY ad_id DESC`,
       [mbId]
     );
-    if (rows.length) return;
+    if (!rows.length) return;
+
+    if (rows.length === 1) {
+      if (Number(rows[0].ad_default || 0) !== 1) {
+        await pool.query(
+          'UPDATE bomiora_shop_order_address SET ad_default = 1 WHERE ad_id = ? AND mb_id = ?',
+          [rows[0].ad_id, mbId]
+        );
+      }
+      return;
+    }
+
+    const hasDefault = rows.some((r) => Number(r.ad_default || 0) === 1);
+    if (hasDefault) return;
+
     await pool.query(
-      `UPDATE bomiora_shop_order_address
-          SET ad_default = 1
-        WHERE mb_id = ?
-        ORDER BY ad_id DESC
-        LIMIT 1`,
-      [mbId]
+      'UPDATE bomiora_shop_order_address SET ad_default = 1 WHERE ad_id = ? AND mb_id = ?',
+      [rows[0].ad_id, mbId]
     );
   }
 
@@ -123,7 +142,9 @@ class AddressRepository {
   }
 
   async update(id, mbId, data) {
-    const wantDefault = Number(data.ad_default || 0) === 1;
+    const count = await this.countByMbId(mbId);
+    // 배송지 1개면 무조건 기본배송지
+    let wantDefault = Number(data.ad_default || 0) === 1 || count <= 1;
     const [result] = await pool.query(
       `UPDATE bomiora_shop_order_address
           SET ad_subject = IF(ad_id = ?, ?, ad_subject),
@@ -156,10 +177,9 @@ class AddressRepository {
       ]
     );
     if (!result.affectedRows) return null;
-    if (!wantDefault) {
-      await this.ensureDefault(mbId);
-    }
-    return {
+    await this.ensureDefault(mbId);
+    const saved = await this.findByIdAndMbId(id, mbId);
+    return saved || {
       ad_id: id,
       mb_id: mbId,
       ad_subject: data.ad_subject,
@@ -188,6 +208,7 @@ class AddressRepository {
       [id, mbId]
     );
     if (result.affectedRows > 0) {
+      await this.ensureDefault(mbId);
       return { ok: true };
     }
     const [cur] = await pool.query(
