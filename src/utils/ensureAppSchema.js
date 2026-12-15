@@ -102,6 +102,18 @@ async function ensureAppSchema() {
         `ADD COLUMN is_closed TINYINT(1) NOT NULL DEFAULT 0 COMMENT '문의 종료 여부' AFTER wr_10`
       );
 
+      // --- 로그인 포인트 푸시 중복 방지 (PointRepository 와 동일 스키마) ---
+      await ensureTable(
+        'bomiora_fcm_login_point_push',
+        `CREATE TABLE IF NOT EXISTS \`bomiora_fcm_login_point_push\` (
+          \`mb_id\` VARCHAR(20) NOT NULL,
+          \`ymd\` CHAR(10) NOT NULL,
+          \`fcm_token_hash\` CHAR(64) NOT NULL DEFAULT '',
+          \`sent_at\` DATETIME NOT NULL,
+          PRIMARY KEY (\`mb_id\`, \`ymd\`, \`fcm_token_hash\`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='로그인 포인트 푸시 발송 기록'`
+      );
+
       // --- SMS/알림톡 OTP (프로필 휴대폰·아이디/비번 찾기) ---
       await ensureTable(
         'bm_member_sms_otp',
