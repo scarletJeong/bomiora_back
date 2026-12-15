@@ -73,8 +73,8 @@ class QaRepository {
         CAST(root.wr_6 AS CHAR) AS wr_6,
         root.wr_is_comment,
         CASE
-          WHEN IFNULL(root.is_closed, 0) = 1 THEN 1
           WHEN LOWER(TRIM(CAST(IFNULL(root.wr_8, '') AS CHAR))) IN ('1', 'y', 'closed') THEN 1
+          WHEN IFNULL(root.is_closed, 0) = 1 THEN 1
           ELSE 0
         END AS is_closed,
         0 AS followup_count,
