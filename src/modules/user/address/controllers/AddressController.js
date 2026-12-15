@@ -13,6 +13,28 @@ class AddressController {
     return String(value);
   }
 
+  /**
+   * DB 컬럼이 char(3)+char(3) 이므로 5자리 우편번호는 반드시 3+2로 나눈다.
+   * zip1에 03955 전체를 넣으면 MySQL이 039로 잘라 zip2가 비게 된다.
+   */
+  splitZipParts(zip1, zip2, zipFull = '') {
+    let digits = String(zipFull || '').replace(/\D/g, '');
+    const z1 = String(zip1 || '').replace(/\D/g, '');
+    const z2 = String(zip2 || '').replace(/\D/g, '');
+    if (digits.length < 5) {
+      // zip1에 5자리가 통째로 온 경우(미분리) 우선
+      if (z1.length >= 5 && !z2) digits = z1;
+      else digits = `${z1}${z2}`;
+    }
+    if (digits.length >= 5) {
+      return { zip1: digits.slice(0, 3), zip2: digits.slice(3, 6) };
+    }
+    if (digits.length > 3) {
+      return { zip1: digits.slice(0, 3), zip2: digits.slice(3) };
+    }
+    return { zip1: digits, zip2: '' };
+  }
+
   mapAddress(row) {
     return {
       adId: row.ad_id,
@@ -111,6 +133,11 @@ class AddressController {
         }
       }
 
+      const zip = this.splitZipParts(
+        dto.ad_zip1 || dto.adZip1 || '',
+        dto.ad_zip2 || dto.adZip2 || '',
+        dto.zip || dto.postalCode || ''
+      );
       const saved = await addressRepository.createFast(
         {
           mb_id: mbId,
@@ -119,8 +146,8 @@ class AddressController {
           ad_name: dto.ad_name || dto.adName,
           ad_tel: dto.ad_tel || dto.adTel || '',
           ad_hp: dto.ad_hp || dto.adHp || '',
-          ad_zip1: dto.ad_zip1 || dto.adZip1 || '',
-          ad_zip2: dto.ad_zip2 || dto.adZip2 || '',
+          ad_zip1: zip.zip1,
+          ad_zip2: zip.zip2,
           ad_addr1: dto.ad_addr1 || dto.adAddr1 || '',
           ad_addr2: dto.ad_addr2 || dto.adAddr2 || '',
           ad_addr3: dto.ad_addr3 || dto.adAddr3 || '',
@@ -147,14 +174,19 @@ class AddressController {
       const id = Number(req.params.id);
       const dto = req.body;
       const mbId = dto.mb_id || dto.mbId;
+      const zip = this.splitZipParts(
+        dto.ad_zip1 || dto.adZip1 || '',
+        dto.ad_zip2 || dto.adZip2 || '',
+        dto.zip || dto.postalCode || ''
+      );
       const updated = await addressRepository.update(id, mbId, {
         ad_subject: dto.ad_subject ?? dto.adSubject ?? '',
         ad_default: Number(dto.ad_default ?? dto.adDefault ?? 0),
         ad_name: dto.ad_name || dto.adName,
         ad_tel: dto.ad_tel || dto.adTel || '',
         ad_hp: dto.ad_hp || dto.adHp || '',
-        ad_zip1: dto.ad_zip1 || dto.adZip1 || '',
-        ad_zip2: dto.ad_zip2 || dto.adZip2 || '',
+        ad_zip1: zip.zip1,
+        ad_zip2: zip.zip2,
         ad_addr1: dto.ad_addr1 || dto.adAddr1 || '',
         ad_addr2: dto.ad_addr2 || dto.adAddr2 || '',
         ad_addr3: dto.ad_addr3 || dto.adAddr3 || '',

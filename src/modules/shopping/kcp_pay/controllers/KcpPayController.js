@@ -903,10 +903,13 @@ class KcpPayController {
 
   normalizeReceiver(source) {
     const row = source || {};
+    // char(3)+char(3) 컬럼: 5자리는 반드시 3+2. zip1에 03955 통째로 오면 039로 잘림.
     let zip = String(row.zip || '').trim().replace(/[^0-9]/g, '');
-    if (zip.length < 5) {
-      const z1 = String(row.zip1 || '').trim().replace(/[^0-9]/g, '');
-      const z2 = String(row.zip2 || '').trim().replace(/[^0-9]/g, '');
+    const z1 = String(row.zip1 || '').trim().replace(/[^0-9]/g, '');
+    const z2 = String(row.zip2 || '').trim().replace(/[^0-9]/g, '');
+    if (z1.length >= 5 && !z2) {
+      zip = z1;
+    } else if (zip.length < 5) {
       const joined = `${z1}${z2}`;
       if (joined.length >= zip.length) zip = joined;
     }
@@ -915,7 +918,6 @@ class KcpPayController {
       .toUpperCase();
     if (jibeon === 'J') jibeon = 'N';
     if (jibeon !== 'N' && jibeon !== 'R') {
-      // 클라이언트가 우편번호를 jibeon에 보낸 경우 → zip으로 흡수
       const jibeonDigits = jibeon.replace(/[^0-9]/g, '');
       if (jibeonDigits.length >= 5 && zip.length < 5) {
         zip = jibeonDigits.slice(0, 5);
@@ -927,7 +929,7 @@ class KcpPayController {
       tel: String(row.tel || '').trim(),
       hp: String(row.hp || row.tel || '').trim(),
       zip1: zip.slice(0, 3),
-      zip2: zip.slice(3),
+      zip2: zip.length > 3 ? zip.slice(3, 6) : '',
       addr1: String(row.addr1 || '').trim(),
       addr2: String(row.addr2 || '').trim(),
       addr3: String(row.addr3 || '').trim(),

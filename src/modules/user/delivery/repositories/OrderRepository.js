@@ -23,14 +23,17 @@ class OrderRepository {
     return String(value);
   }
 
-  /** 우편번호 → od_zip1(3) / od_zip2(나머지). 5자리가 zip1에만 있어도 분리. */
+  /** 우편번호 → od_zip1(3) / od_zip2(2). zip1에 5자리 통째로 와도 분리(char(3) 잘림 방지). */
   splitZipParts(zip1, zip2) {
-    const digits = `${this.bufferToString(zip1)}${this.bufferToString(zip2)}`.replace(
-      /\D/g,
-      ''
-    );
+    const z1 = this.bufferToString(zip1).replace(/\D/g, '');
+    const z2 = this.bufferToString(zip2).replace(/\D/g, '');
+    let digits = z1.length >= 5 && !z2 ? z1 : `${z1}${z2}`;
+    digits = digits.replace(/\D/g, '');
     if (!digits) return { zip1: '', zip2: '' };
     if (digits.length >= 5) {
+      return { zip1: digits.slice(0, 3), zip2: digits.slice(3, 6) };
+    }
+    if (digits.length > 3) {
       return { zip1: digits.slice(0, 3), zip2: digits.slice(3) };
     }
     return { zip1: digits, zip2: '' };
