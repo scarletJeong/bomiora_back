@@ -102,6 +102,28 @@ async function ensureAppSchema() {
         `ADD COLUMN is_closed TINYINT(1) NOT NULL DEFAULT 0 COMMENT '문의 종료 여부' AFTER wr_10`
       );
 
+      // --- SMS/알림톡 OTP (프로필 휴대폰·아이디/비번 찾기) ---
+      await ensureTable(
+        'bm_member_sms_otp',
+        `CREATE TABLE IF NOT EXISTS \`bm_member_sms_otp\` (
+          \`otp_id\` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+          \`otp_token\` CHAR(32) NOT NULL COMMENT '클라이언트가 검증 시 제출하는 불투명 토큰',
+          \`otp_purpose\` VARCHAR(32) NOT NULL DEFAULT 'password_find' COMMENT '용도 구분',
+          \`mb_hp\` VARCHAR(20) NOT NULL COMMENT '하이픈 포함 정규화 번호',
+          \`mb_name\` VARCHAR(100) NOT NULL DEFAULT '' COMMENT '요청 시 입력 이름(감사 로그)',
+          \`otp_code_hash\` CHAR(64) NOT NULL COMMENT 'SHA-256 hex',
+          \`expires_at\` DATETIME NOT NULL COMMENT '만료 시각',
+          \`verified_yn\` CHAR(1) NOT NULL DEFAULT 'N' COMMENT 'Y/N/X(실패잠금)',
+          \`try_count\` TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '검증 실패 횟수',
+          \`ip_addr\` VARCHAR(45) NOT NULL DEFAULT '',
+          \`reg_time\` DATETIME NOT NULL,
+          PRIMARY KEY (\`otp_id\`),
+          UNIQUE KEY \`uk_otp_token\` (\`otp_token\`),
+          KEY \`idx_hp_purpose_time\` (\`mb_hp\`, \`otp_purpose\`, \`reg_time\`),
+          KEY \`idx_expires\` (\`expires_at\`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='회원 휴대폰 OTP'`
+      );
+
       // --- FCM 토큰 ---
       await ensureTable(
         'bomiora_member_fcm_token',
