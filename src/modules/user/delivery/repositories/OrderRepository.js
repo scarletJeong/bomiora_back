@@ -152,7 +152,17 @@ class OrderRepository {
            AND IFNULL(k.gen, 0) = 1
            AND ${delivered}
            AND o.od_status NOT IN ('취소', '반품')
-         ) AS general_completed
+         ) AS general_completed,
+         SUM(
+           IFNULL(k.rx, 0) = 1
+           AND o.od_status NOT IN ('취소', '반품', '주문')
+           AND NOT ${delivered}
+         ) AS open_prescription,
+         SUM(
+           IFNULL(k.rx, 0) = 0
+           AND o.od_status NOT IN ('취소', '반품', '주문')
+           AND NOT ${delivered}
+         ) AS open_general
        FROM bomiora_shop_order o
        LEFT JOIN (
          SELECT c.od_id,
@@ -211,6 +221,10 @@ class OrderRepository {
       cancelled: num('cancelled'),
       general_waiting: num('general_waiting'),
       general_completed: num('general_completed'),
+      // 진행중(취소·결제대기·배송완료 제외) — 탭 배지용
+      open_prescription: num('open_prescription'),
+      open_general: num('open_general'),
+      // 마이페이지: 처방+일반 포함(취소·반품만 제외한 넓게 본 건수)
       open: paymentWaiting +
         paid +
         consultationDone +
@@ -231,6 +245,8 @@ class OrderRepository {
       cancelled: 0,
       general_waiting: 0,
       general_completed: 0,
+      open_prescription: 0,
+      open_general: 0,
       open: 0,
     };
   }

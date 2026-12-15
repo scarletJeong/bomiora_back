@@ -308,6 +308,44 @@ class QaController {
     }
   }
 
+  /** GET /api/qa/by-order?mb_id=&od_id= — 주문번호 기준 최신 문의 */
+  async getByOrder(req, res) {
+    try {
+      const odId = String(req.query.od_id || req.query.odId || '').trim();
+      if (!odId) {
+        return res.status(400).json({
+          success: false,
+          message: '주문번호가 필요합니다.',
+        });
+      }
+      const identity = {
+        mbId: req.query.mb_id || req.query.mbId,
+        mbEmail: req.query.mb_email || req.query.mbEmail,
+      };
+      try {
+        await qaRepository.autoCloseExpiredForIdentity(identity);
+      } catch (err) {
+        console.warn('[QA] 주문문의 자동종료 스킵:', err?.message || err);
+      }
+      const row = await qaRepository.findLatestRootByOrder({
+        ...identity,
+        odId,
+      });
+      if (!row) {
+        return res.json({ success: true, data: null });
+      }
+      return res.json({
+        success: true,
+        data: this.toMap(row),
+      });
+    } catch (error) {
+      return res.status(500).json({
+        success: false,
+        message: `주문 문의 조회 오류: ${error.message}`,
+      });
+    }
+  }
+
   _repliesPayload(contact) {
     if (!contact) return [];
     const wr7 = this._asText(contact.wr_7) ?? '';

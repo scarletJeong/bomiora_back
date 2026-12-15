@@ -24,6 +24,7 @@ const upload = multer({
 });
 
 router.get('/list', (req, res) => qaController.getMyList(req, res));
+router.get('/by-order', (req, res) => qaController.getByOrder(req, res));
 router.post('/upload-image', upload.single('file'), (req, res) =>
   qaController.uploadImage(req, res)
 );

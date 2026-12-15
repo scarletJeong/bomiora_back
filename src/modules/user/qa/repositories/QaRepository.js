@@ -122,6 +122,34 @@ class QaRepository {
     return rows.length ? rows[0] : null;
   }
 
+  /**
+   * 주문번호(od)로 회원의 최신 1:1 문의 원글 1건.
+   * QA_CARD JSON `"od":"..."` 또는 subject `주문번호: ...` 매칭.
+   */
+  async findLatestRootByOrder({ mbId, mbEmail, odId }) {
+    const od = String(odId || '').trim();
+    if (!od) return null;
+    const { where, args } = this._identityWhere({ mbId, mbEmail, alias: 'root' });
+    if (!where) return null;
+
+    const [rows] = await pool.query(
+      `
+      SELECT root.*
+        FROM bomiora_write_online root
+       WHERE ${where}
+         AND (
+           CAST(IFNULL(root.wr_subject, '') AS CHAR) LIKE CONCAT('%주문번호: ', ?, '%')
+           OR CAST(IFNULL(root.wr_content, '') AS CHAR) LIKE CONCAT('%"od":"', ?, '"%')
+           OR CAST(IFNULL(root.wr_content, '') AS CHAR) LIKE CONCAT('%"od": "', ?, '"%')
+         )
+       ORDER BY root.wr_id DESC
+       LIMIT 1
+      `,
+      [...args, od, od, od]
+    );
+    return rows.length ? rows[0] : null;
+  }
+
   async findMaxWrId() {
     const [rows] = await pool.query('SELECT MAX(wr_id) AS max_id FROM bomiora_write_online');
     return rows[0].max_id || 0;
