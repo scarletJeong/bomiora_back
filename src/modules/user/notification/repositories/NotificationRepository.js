@@ -69,34 +69,54 @@ class NotificationRepository {
 
   async upsertFcmToken({ mbId, fcmToken, platform }) {
     const tokenHash = hashFcmToken(fcmToken);
-    await pool.query(
-      `INSERT INTO bomiora_member_fcm_token (mb_id, fcm_token, fcm_token_hash, platform)
-       VALUES (?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE
-         mb_id = VALUES(mb_id),
-         fcm_token = VALUES(fcm_token),
-         platform = VALUES(platform),
-         updated_at = CURRENT_TIMESTAMP`,
-      [mbId, fcmToken, tokenHash, platform]
-    );
+    try {
+      await pool.query(
+        `INSERT INTO bomiora_member_fcm_token (mb_id, fcm_token, fcm_token_hash, platform)
+         VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           mb_id = VALUES(mb_id),
+           fcm_token = VALUES(fcm_token),
+           platform = VALUES(platform),
+           updated_at = CURRENT_TIMESTAMP`,
+        [mbId, fcmToken, tokenHash, platform]
+      );
+    } catch (error) {
+      if (error && error.code === 'ER_NO_SUCH_TABLE') {
+        console.warn(
+          '[NotificationRepository] bomiora_member_fcm_token 없음 — ensureAppSchema 후 재시도 필요'
+        );
+        return;
+      }
+      throw error;
+    }
   }
 
   async deleteFcmToken(fcmToken) {
     const tokenHash = hashFcmToken(fcmToken);
-    await pool.query(
-      'DELETE FROM bomiora_member_fcm_token WHERE fcm_token_hash = ?',
-      [tokenHash]
-    );
+    try {
+      await pool.query(
+        'DELETE FROM bomiora_member_fcm_token WHERE fcm_token_hash = ?',
+        [tokenHash]
+      );
+    } catch (error) {
+      if (error && error.code === 'ER_NO_SUCH_TABLE') return;
+      throw error;
+    }
   }
 
   async findTokensByMbId(mbId) {
-    const [rows] = await pool.query(
-      `SELECT fcm_token, platform
-       FROM bomiora_member_fcm_token
-       WHERE mb_id = ?`,
-      [mbId]
-    );
-    return rows;
+    try {
+      const [rows] = await pool.query(
+        `SELECT fcm_token, platform
+         FROM bomiora_member_fcm_token
+         WHERE mb_id = ?`,
+        [mbId]
+      );
+      return rows;
+    } catch (error) {
+      if (error && error.code === 'ER_NO_SUCH_TABLE') return [];
+      throw error;
+    }
   }
 
   async memberExists(mbId) {

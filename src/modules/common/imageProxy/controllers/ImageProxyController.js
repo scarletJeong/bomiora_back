@@ -100,6 +100,25 @@ class ImageProxyController {
     return /\.(png|jpe?g|jpeg|gif|webp|bmp)(\?|#|$)/i.test(String(url));
   }
 
+  /** Cafe24 등 봇 차단·핫링크 대응용 브라우저성 요청 헤더 */
+  buildUpstreamFetchHeaders(targetUrl) {
+    let referer = 'https://bomiora.cafe24.com/';
+    let origin = 'https://bomiora.cafe24.com';
+    try {
+      const u = new URL(String(targetUrl));
+      referer = `${u.origin}/`;
+      origin = u.origin;
+    } catch (_) {}
+    return {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+      Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
+      'Accept-Language': 'ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7',
+      Referer: referer,
+      Origin: origin,
+    };
+  }
+
   isLocalXamppUrl(url) {
     return (
       url.startsWith('https://localhost/bomiora/www/') ||
@@ -441,10 +460,8 @@ class ImageProxyController {
       const response = await fetch(targetUrl, {
         method: 'GET',
         signal: controller.signal,
-        headers: {
-          'User-Agent': 'Mozilla/5.0',
-          Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
-        },
+        headers: this.buildUpstreamFetchHeaders(targetUrl),
+        redirect: 'follow',
       });
       if (!response.ok || !response.body) {
         clearTimeout(timer);
@@ -581,10 +598,8 @@ class ImageProxyController {
       response = await fetch(targetUrl, {
         method: 'GET',
         signal: controller.signal,
-        headers: {
-          'User-Agent': 'Mozilla/5.0',
-          Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
-        },
+        headers: this.buildUpstreamFetchHeaders(targetUrl),
+        redirect: 'follow',
       });
     } catch (_) {
       return { status: 500 };
