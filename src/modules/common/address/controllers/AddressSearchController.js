@@ -100,9 +100,6 @@ class AddressSearchController {
           closed: params.closed || ''
         };
         try {
-          console.log('POSTCODE_RESULT:' + JSON.stringify(payload));
-        } catch (e) {}
-        try {
           if (window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
             window.flutter_inappwebview.callHandler('postcodeResult', payload);
           }
@@ -167,7 +164,6 @@ class AddressSearchController {
       closed: String(req.query?.closed || ''),
     };
     this.saveBridgeResult(token, payload);
-    const serialized = JSON.stringify(payload).replace(/</g, '\\u003c');
     res.removeHeader('X-Frame-Options');
     res.removeHeader('Content-Security-Policy');
     res.setHeader(
@@ -188,14 +184,6 @@ class AddressSearchController {
 </head>
 <body>
   <div class="text">주소 선택이 완료되었습니다.<br/>잠시만 기다려주세요.</div>
-  <script>
-    (function() {
-      var payload = ${serialized};
-      try {
-        console.log('POSTCODE_RESULT:' + JSON.stringify(payload));
-      } catch (e) {}
-    })();
-  </script>
 </body>
 </html>`);
   }
