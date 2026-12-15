@@ -210,8 +210,23 @@ class QaController {
     return parts.join(',');
   }
 
+  _answeredFlag(contact) {
+    if (!contact) return 0;
+    if (contact.latest_wr_is_comment != null || contact.wr_is_comment != null) {
+      // 목록 SELECT 에서 wr_7 기준으로 이미 계산된 값 우선
+      const fromList = this._asInt(
+        contact.latest_wr_is_comment ?? contact.wr_is_comment,
+        0,
+      );
+      if (fromList === 1) return 1;
+    }
+    const wr7 = this._asText(contact.wr_7) ?? '';
+    return wr7.trim() !== '' ? 1 : 0;
+  }
+
   /** 목록 카드용 — 본문 미리보기·상태만. 이미지·답변 본문은 상세에서. */
   toListMap(contact) {
+    const answered = this._answeredFlag(contact);
     return {
       wr_id: this._asInt(contact.wr_id, 0),
       wr_subject: this._asText(contact.wr_subject) ?? '',
@@ -221,14 +236,11 @@ class QaController {
       wr_parent: this._asInt(contact.wr_parent, 0),
       ca_name: this._asText(contact.ca_name) ?? '',
       wr_6: this._asText(contact.wr_6) ?? '',
-      wr_is_comment: this._asInt(contact.wr_is_comment, 0),
+      wr_is_comment: answered,
       is_closed: this._isClosedRow(contact) ? 1 : 0,
       followup_count: 0,
       latest_wr_id: this._asInt(contact.latest_wr_id || contact.wr_id, 0),
-      latest_wr_is_comment: this._asInt(
-        contact.latest_wr_is_comment ?? contact.wr_is_comment,
-        0,
-      ),
+      latest_wr_is_comment: answered,
     };
   }
 
@@ -236,6 +248,8 @@ class QaController {
     const wr8 = this._asText(contact.wr_8) ?? '';
     const closed = this._isClosedRow(contact);
     const wrContent = this._asText(contact.wr_content) ?? '';
+    const wr7 = this._asText(contact.wr_7) ?? '';
+    const answered = wr7.trim() !== '' ? 1 : 0;
     return {
       wr_id: this._asInt(contact.wr_id, 0),
       wr_subject: this._asText(contact.wr_subject) ?? '',
@@ -246,25 +260,21 @@ class QaController {
       wr_datetime: contact.thread_last_datetime ?? contact.wr_datetime,
       wr_last: contact.wr_last,
       wr_comment: this._asInt(contact.wr_comment, 0),
-      wr_reply: this._asText(contact.wr_reply) ?? '',
+      wr_reply: wr7.trim() !== '' ? wr7 : (this._asText(contact.wr_reply) ?? ''),
+      wr_7: wr7,
       wr_parent: this._asInt(contact.wr_parent, 0),
-      // ???? / ????
       ca_name: this._asText(contact.ca_name) ?? '',
       wr_6: this._asText(contact.wr_6) ?? '',
       wr_hit: this._asInt(contact.wr_hit, 0),
       wr_option: this._asText(contact.wr_option),
       image_urls: this._extractImageUrls(wrContent),
-      wr_is_comment: this._asInt(contact.wr_is_comment, 0),
+      wr_is_comment: answered,
       wr_8: wr8,
       is_closed: closed ? 1 : 0,
-      // ???? ??: ?? ?? ??? ??(?? 0 / ??)
       followup_count: 0,
       thread_last_datetime: contact.thread_last_datetime ?? contact.wr_datetime ?? null,
       latest_wr_id: this._asInt(contact.latest_wr_id || contact.wr_id, 0),
-      latest_wr_is_comment: this._asInt(
-        contact.latest_wr_is_comment ?? contact.wr_is_comment,
-        0,
-      ),
+      latest_wr_is_comment: answered,
     };
   }
 
@@ -300,13 +310,14 @@ class QaController {
 
   _repliesPayload(contact) {
     if (!contact) return [];
-    if ((contact.wr_is_comment ?? 0) === 1 && contact.wr_7) {
+    const wr7 = this._asText(contact.wr_7) ?? '';
+    if (wr7.trim() !== '') {
       return [
         {
           wr_id: this._asInt(contact.wr_id, 0),
-          wr_content: this._asText(contact.wr_7) ?? '',
+          wr_content: wr7,
           wr_datetime: contact.wr_last || contact.wr_datetime,
-          wr_name: '관리자',
+          wr_name: this._asText(contact.wr_9) || '관리자',
           wr_option: this._asText(contact.wr_option),
         },
       ];
@@ -450,10 +461,10 @@ class QaController {
         return res.status(403).json({ success: false, message: '?? ??? ????.' });
       }
 
-      if ((current.wr_is_comment ?? 0) === 1) {
+      if (String(current.wr_7 ?? '').trim() !== '') {
         return res.status(400).json({
           success: false,
-          message: '??? ??? ??? ??? ? ????.',
+          message: '답변이 등록된 문의는 수정할 수 없습니다.',
         });
       }
 
@@ -555,10 +566,10 @@ class QaController {
         });
       }
 
-      if ((row.wr_is_comment ?? 0) === 1) {
+      if (String(row.wr_7 ?? '').trim() !== '') {
         return res.status(400).json({
           success: false,
-          message: '??? ??? ??? ??? ? ????.',
+          message: '답변이 등록된 문의는 삭제할 수 없습니다.',
         });
       }
 

@@ -71,7 +71,10 @@ class QaRepository {
         root.wr_parent,
         CAST(root.ca_name AS CHAR) AS ca_name,
         CAST(root.wr_6 AS CHAR) AS wr_6,
-        root.wr_is_comment,
+        CASE
+          WHEN TRIM(CAST(IFNULL(root.wr_7, '') AS CHAR)) <> '' THEN 1
+          ELSE 0
+        END AS wr_is_comment,
         CASE
           WHEN LOWER(TRIM(CAST(IFNULL(root.wr_8, '') AS CHAR))) IN ('1', 'y', 'closed') THEN 1
           WHEN IFNULL(root.is_closed, 0) = 1 THEN 1
@@ -79,7 +82,10 @@ class QaRepository {
         END AS is_closed,
         0 AS followup_count,
         root.wr_id AS latest_wr_id,
-        root.wr_is_comment AS latest_wr_is_comment
+        CASE
+          WHEN TRIM(CAST(IFNULL(root.wr_7, '') AS CHAR)) <> '' THEN 1
+          ELSE 0
+        END AS latest_wr_is_comment
       FROM bomiora_write_online root
       WHERE ${where}
       ORDER BY root.wr_datetime DESC, root.wr_id DESC
@@ -100,11 +106,7 @@ class QaRepository {
       WHERE ${where}
         AND IFNULL(root.is_closed, 0) <> 1
         AND LOWER(TRIM(CAST(IFNULL(root.wr_8, '') AS CHAR))) NOT IN ('1', 'y', 'closed')
-        AND IFNULL(root.wr_is_comment, 0) = 1
-        AND (
-          TRIM(CAST(IFNULL(root.wr_7, '') AS CHAR)) <> ''
-          OR TRIM(CAST(IFNULL(root.wr_reply, '') AS CHAR)) <> ''
-        )
+        AND TRIM(CAST(IFNULL(root.wr_7, '') AS CHAR)) <> ''
         AND DATE(IFNULL(root.wr_last, root.wr_datetime)) <= DATE_SUB(CURDATE(), INTERVAL 2 DAY)
       `,
       args
@@ -185,10 +187,9 @@ class QaRepository {
   }
 
   _isAnsweredRow(row) {
-    if (!row || Number(row.wr_is_comment) !== 1) return false;
-    const wr7 = String(row.wr_7 ?? '').trim();
-    const wrReply = String(row.wr_reply ?? '').trim();
-    return wr7.length > 0 || wrReply.length > 0;
+    if (!row) return false;
+    // 답변 본문은 wr_7. wr_is_comment 는 원글 답변 플래그로 쓰지 않음.
+    return String(row.wr_7 ?? '').trim().length > 0;
   }
 
   /**
