@@ -76,8 +76,8 @@ class KcpPayRepository {
           od_status, od_shop_memo, od_hope_date, od_time, od_ip, od_settle_case, od_other_pay_type, od_test
         ) VALUES (
           ?, ?, '', ?, ?, ?, ?,
-          ?, ?, ?, ?, ?, '',
-          ?, ?, ?, ?, ?, ?, ?, ?, '',
+          ?, ?, ?, ?, ?, ?,
+          ?, ?, ?, ?, ?, ?, ?, ?, ?,
           ?, ?, ?, ?, ?, ?, ?, 0,
           ?, ?, ?, ?, ?, ?, ?,
           'kcp', ?, ?, ?, 0, ?, ?, 0,
@@ -95,6 +95,7 @@ class KcpPayRepository {
           payload.receiverAddr1,
           payload.receiverAddr2,
           payload.receiverAddr3,
+          payload.receiverAddrJibeon || '',
           payload.receiverName,
           payload.receiverTel,
           payload.receiverHp,
@@ -103,6 +104,7 @@ class KcpPayRepository {
           payload.receiverAddr1,
           payload.receiverAddr2,
           payload.receiverAddr3,
+          payload.receiverAddrJibeon || '',
           payload.depositName,
           payload.memo,
           payload.cartCount,

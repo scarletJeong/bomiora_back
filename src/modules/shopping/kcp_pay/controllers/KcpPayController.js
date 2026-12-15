@@ -643,6 +643,7 @@ class KcpPayController {
           receiverAddr1: pending.request.receiver.addr1,
           receiverAddr2: pending.request.receiver.addr2,
           receiverAddr3: pending.request.receiver.addr3,
+          receiverAddrJibeon: pending.request.receiver.jibeon || '',
           depositName,
           memo: pending.request.receiver.memo,
           hopeDate: pending.request.hopeDate || '',
@@ -902,7 +903,25 @@ class KcpPayController {
 
   normalizeReceiver(source) {
     const row = source || {};
-    const zip = String(row.zip || '').trim().replace(/[^0-9]/g, '');
+    let zip = String(row.zip || '').trim().replace(/[^0-9]/g, '');
+    if (zip.length < 5) {
+      const z1 = String(row.zip1 || '').trim().replace(/[^0-9]/g, '');
+      const z2 = String(row.zip2 || '').trim().replace(/[^0-9]/g, '');
+      const joined = `${z1}${z2}`;
+      if (joined.length >= zip.length) zip = joined;
+    }
+    let jibeon = String(row.jibeon || row.addr_jibeon || row.addrJibeon || '')
+      .trim()
+      .toUpperCase();
+    if (jibeon === 'J') jibeon = 'N';
+    if (jibeon !== 'N' && jibeon !== 'R') {
+      // 클라이언트가 우편번호를 jibeon에 보낸 경우 → zip으로 흡수
+      const jibeonDigits = jibeon.replace(/[^0-9]/g, '');
+      if (jibeonDigits.length >= 5 && zip.length < 5) {
+        zip = jibeonDigits.slice(0, 5);
+      }
+      jibeon = '';
+    }
     return {
       name: String(row.name || '').trim(),
       tel: String(row.tel || '').trim(),
@@ -912,6 +931,7 @@ class KcpPayController {
       addr1: String(row.addr1 || '').trim(),
       addr2: String(row.addr2 || '').trim(),
       addr3: String(row.addr3 || '').trim(),
+      jibeon,
       memo: String(row.memo || '').trim(),
     };
   }

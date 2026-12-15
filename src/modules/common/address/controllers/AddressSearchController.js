@@ -96,6 +96,7 @@ class AddressSearchController {
           roadAddress: params.roadAddress || '',
           jibunAddress: params.jibunAddress || '',
           extraAddress: params.extraAddress || '',
+          userSelectedType: params.userSelectedType || '',
           closed: params.closed || ''
         };
         try {
@@ -138,7 +139,8 @@ class AddressSearchController {
             postalCode: data.zonecode || '',
             roadAddress: data.roadAddress || '',
             jibunAddress: data.jibunAddress || '',
-            extraAddress: buildExtraAddress(data)
+            extraAddress: buildExtraAddress(data),
+            userSelectedType: data.userSelectedType || ''
           });
         },
         onclose: function(state) {
@@ -161,6 +163,7 @@ class AddressSearchController {
       roadAddress: String(req.query?.roadAddress || ''),
       jibunAddress: String(req.query?.jibunAddress || ''),
       extraAddress: String(req.query?.extraAddress || ''),
+      userSelectedType: String(req.query?.userSelectedType || ''),
       closed: String(req.query?.closed || ''),
     };
     this.saveBridgeResult(token, payload);
