@@ -102,6 +102,43 @@ async function ensureAppSchema() {
         `ADD COLUMN is_closed TINYINT(1) NOT NULL DEFAULT 0 COMMENT '문의 종료 여부' AFTER wr_10`
       );
 
+      // --- FCM 토큰 ---
+      await ensureTable(
+        'bomiora_member_fcm_token',
+        `CREATE TABLE IF NOT EXISTS \`bomiora_member_fcm_token\` (
+          \`id\` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+          \`mb_id\` VARCHAR(50) NOT NULL COMMENT '회원 ID',
+          \`fcm_token\` VARCHAR(512) NOT NULL COMMENT 'FCM 등록 토큰',
+          \`fcm_token_hash\` CHAR(64) NOT NULL COMMENT 'SHA256(fcm_token)',
+          \`platform\` VARCHAR(16) NOT NULL DEFAULT 'android' COMMENT 'android|ios|web',
+          \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          PRIMARY KEY (\`id\`),
+          UNIQUE KEY \`uk_fcm_token_hash\` (\`fcm_token_hash\`),
+          KEY \`idx_mb_id\` (\`mb_id\`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='회원 FCM 디바이스 토큰'`
+      );
+      await ensureColumn(
+        'bomiora_member',
+        'mb_notif_order',
+        `ADD COLUMN mb_notif_order TINYINT(1) NOT NULL DEFAULT 0 COMMENT '주문 정보 알림'`
+      );
+      await ensureColumn(
+        'bomiora_member',
+        'mb_notif_marketing',
+        `ADD COLUMN mb_notif_marketing TINYINT(1) NOT NULL DEFAULT 0 COMMENT '마케팅 수신 동의'`
+      );
+      await ensureColumn(
+        'bomiora_member',
+        'mb_notif_app_push',
+        `ADD COLUMN mb_notif_app_push TINYINT(1) NOT NULL DEFAULT 0 COMMENT '앱 푸시 수신'`
+      );
+      await ensureColumn(
+        'bomiora_member',
+        'mb_notif_sms',
+        `ADD COLUMN mb_notif_sms TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'SMS 수신'`
+      );
+
       // --- 알림 인박스 ---
       await ensureTable(
         'bomiora_member_notification',
