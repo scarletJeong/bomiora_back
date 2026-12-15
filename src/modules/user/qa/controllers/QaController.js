@@ -366,6 +366,12 @@ class QaController {
   async getDetail(req, res) {
     try {
       const wrId = Number(req.params.wrId);
+      if (!Number.isFinite(wrId) || wrId <= 0) {
+        return res.status(404).json({
+          success: false,
+          message: '문의를 찾을 수 없습니다.',
+        });
+      }
       const contact = await qaRepository.findById(wrId);
       if (!contact) {
         return res.status(404).json({ success: false, message: '문의를 찾을 수 없습니다.' });
