@@ -199,6 +199,12 @@ async function ensureAppSchema() {
         'answer_10_2',
         `ADD COLUMN answer_10_2 VARCHAR(512) NULL DEFAULT NULL COMMENT '주로 하는 운동(종목)' AFTER answer_10`
       );
+      // 처방 장바구니 문진(/api/cart/healthprofile) — INSERT/UPDATE가 answer_10_2 사용
+      await ensureColumn(
+        'bomiora_shop_health_profiles_cart',
+        'answer_10_2',
+        `ADD COLUMN answer_10_2 VARCHAR(512) NULL DEFAULT NULL COMMENT '주로 하는 운동(종목)' AFTER answer_10`
+      );
       await ensureColumn(
         'bomiora_member_health_profiles',
         'answer_7_1',
