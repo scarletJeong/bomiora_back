@@ -549,7 +549,15 @@ class OrderController {
             ? Promise.resolve({})
             : orderRepository.getHealthProfileFlagsByOdIds(mbId, odIds),
           !lite && odIds.length
-            ? reviewRepository.findReviewedItIdsByOdIds(mbId, odIds)
+            ? reviewRepository
+                .findReviewedItIdsByOdIds(mbId, odIds)
+                .catch((err) => {
+                  console.warn(
+                    '[OrderController] reviewedByOrder 생략:',
+                    err?.message || err
+                  );
+                  return {};
+                })
             : Promise.resolve({}),
         ]);
 
@@ -653,13 +661,16 @@ class OrderController {
       res.set('Cache-Control', 'private, max-age=20');
       return res.json(payload);
     } catch (error) {
-      return res.json({
+      console.error('[OrderController] getOrderList:', error?.message || error);
+      return res.status(500).json({
+        success: false,
+        error: error?.message || '주문 목록 조회 실패',
         orders: [],
         currentPage: Number(req.query.page || 0),
         totalPages: 0,
         totalElements: 0,
         totalItems: 0,
-        hasNext: false
+        hasNext: false,
       });
     }
   }

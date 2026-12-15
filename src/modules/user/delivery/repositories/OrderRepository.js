@@ -245,15 +245,29 @@ class OrderRepository {
 
   /** 처방 이력: hp_9 = 'prescription' 1건이라도 있으면 있음 (웹 `shop.lib.php` 기준). */
   async hasPrescriptionShippedOrCompleted(mbId) {
-    const [rows] = await pool.query(
+    const id = String(mbId || '').trim();
+    if (!id) return false;
+    // 본서버 일부 행은 hp_9가 비어 있음 → 문진/예약 행 존재만으로도 처방 이력으로 본다.
+    const [hpRows] = await pool.query(
       `SELECT 1
          FROM bomiora_shop_health_profiles_cart
         WHERE mb_id = ?
-          AND hp_9 = 'prescription'
         LIMIT 1`,
-      [mbId]
+      [id]
     );
-    return rows.length > 0;
+    if (hpRows.length > 0) return true;
+
+    const [cartRows] = await pool.query(
+      `SELECT 1
+         FROM bomiora_shop_cart c
+         INNER JOIN bomiora_shop_order o ON o.od_id = c.od_id
+        WHERE o.mb_id = ?
+          AND LOWER(TRIM(CAST(IFNULL(c.ct_kind, '') AS CHAR))) = 'prescription'
+          AND o.od_status IN ('입금', '준비', '배송', '완료')
+        LIMIT 1`,
+      [id]
+    );
+    return cartRows.length > 0;
   }
 
   async getOrderDetail(odId, mbId) {
