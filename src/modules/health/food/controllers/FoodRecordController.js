@@ -1,6 +1,10 @@
 const fs = require('fs');
 const path = require('path');
-const { SUBDIRS, mirrorUploadedFile } = require('../../../../utils/cafe24ImageMirror');
+const {
+  SUBDIRS,
+  mirrorUploadedFile,
+  getPublicUrl,
+} = require('../../../../utils/cafe24ImageMirror');
 const foodRecordRepository = require('../repositories/FoodRecordRepository');
 const foodRepository = require('../repositories/FoodRepository');
 const { toIsoUtcString } = require('../../../../utils/healthDateTime');
@@ -231,22 +235,30 @@ class FoodRecordController {
   /** GET /api/health/food/images/:filename - 업로드된 식사 사진 */
   async getImage(req, res) {
     try {
-      const filePath = path.join(UPLOAD_DIR, req.params.filename);
-      if (!fs.existsSync(filePath)) {
+      const filename = path.basename(String(req.params.filename || '').trim());
+      if (!filename || filename === '.' || filename === '..') {
         return res.status(404).end();
       }
 
-      const ext = path.extname(filePath).toLowerCase();
-      const contentTypeMap = {
-        '.png': 'image/png',
-        '.gif': 'image/gif',
-        '.webp': 'image/webp',
-        '.jpg': 'image/jpeg',
-        '.jpeg': 'image/jpeg'
-      };
+      const filePath = path.join(UPLOAD_DIR, filename);
+      if (fs.existsSync(filePath)) {
+        const ext = path.extname(filePath).toLowerCase();
+        const contentTypeMap = {
+          '.png': 'image/png',
+          '.gif': 'image/gif',
+          '.webp': 'image/webp',
+          '.jpg': 'image/jpeg',
+          '.jpeg': 'image/jpeg',
+        };
+        res.setHeader('Content-Type', contentTypeMap[ext] || 'image/jpeg');
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        return res.sendFile(filePath);
+      }
 
-      res.setHeader('Content-Type', contentTypeMap[ext] || 'image/jpeg');
-      return res.sendFile(filePath);
+      // AWS 로컬에 없으면 Cafe24 미러로 리다이렉트 (파일 있을 때만 이미지가 뜸)
+      const cafe24Url = getPublicUrl(SUBDIRS.food, filename);
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      return res.redirect(302, cafe24Url);
     } catch (error) {
       return res.status(400).end();
     }
