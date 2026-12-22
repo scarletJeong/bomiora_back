@@ -44,6 +44,29 @@ async function ensureTable(table, createSql) {
   console.log(`[SchemaEnsure] ${table} 테이블 생성`);
 }
 
+async function indexExists(table, indexName) {
+  const [rows] = await pool.query(
+    `SELECT 1 AS ok
+       FROM INFORMATION_SCHEMA.STATISTICS
+      WHERE TABLE_SCHEMA = DATABASE()
+        AND TABLE_NAME = ?
+        AND INDEX_NAME = ?
+      LIMIT 1`,
+    [table, indexName]
+  );
+  return rows.length > 0;
+}
+
+async function ensureIndex(table, indexName, ddl) {
+  if (!(await tableExists(table))) {
+    console.warn(`[SchemaEnsure] ${table} 없음 — ${indexName} 스킵`);
+    return;
+  }
+  if (await indexExists(table, indexName)) return;
+  await pool.query(ddl);
+  console.log(`[SchemaEnsure] ${table}.${indexName} 추가`);
+}
+
 /**
  * 앱 API가 기대하는 핵심 테이블·컬럼을 부팅 시 보정한다.
  * (이미 있으면 스킵. 데이터 이관은 하지 않음.)
@@ -525,6 +548,46 @@ async function ensureAppSchema() {
         'bm_faq',
         'is_deleted',
         `ADD COLUMN is_deleted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '삭제 여부'`
+      );
+
+      // --- 소셜 신키 ID / 전환 로그 (이미 있으면 스킵) ---
+      await ensureColumn(
+        'bomiora_member_social_profiles',
+        'new_identifier',
+        `ADD COLUMN new_identifier VARCHAR(255) NULL DEFAULT NULL COMMENT '신 앱 OAuth identifier' AFTER identifier`
+      );
+      await ensureIndex(
+        'bomiora_member_social_profiles',
+        'idx_provider_new_identifier',
+        `ALTER TABLE \`bomiora_member_social_profiles\` ADD INDEX idx_provider_new_identifier (provider, new_identifier)`
+      );
+      await ensureTable(
+        'bomiora_social_oauth_migration_log',
+        `CREATE TABLE IF NOT EXISTS \`bomiora_social_oauth_migration_log\` (
+          \`log_no\` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '로그 PK',
+          \`mb_id\` VARCHAR(255) NOT NULL DEFAULT '' COMMENT '회원 ID',
+          \`provider\` VARCHAR(20) NOT NULL DEFAULT '' COMMENT 'Kakao|Naver',
+          \`status\` VARCHAR(20) NOT NULL DEFAULT 'pending' COMMENT 'pending|success|failed',
+          \`migration_step\` VARCHAR(30) NOT NULL DEFAULT '' COMMENT '전환 단계',
+          \`chain_id\` VARCHAR(32) NOT NULL DEFAULT '' COMMENT '한 번의 시도 묶음 ID',
+          \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '기록 시각',
+          \`mp_no\` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'social profile mp_no',
+          \`old_identifier\` VARCHAR(255) NOT NULL DEFAULT '' COMMENT '구 앱 OAuth identifier',
+          \`new_identifier\` VARCHAR(255) NOT NULL DEFAULT '' COMMENT '신 앱 OAuth identifier',
+          \`oauth_email\` VARCHAR(255) NOT NULL DEFAULT '' COMMENT 'OAuth 이메일',
+          \`oauth_name\` VARCHAR(255) NOT NULL DEFAULT '' COMMENT 'OAuth 이름',
+          \`oauth_phone\` VARCHAR(50) NOT NULL DEFAULT '' COMMENT 'OAuth 휴대폰',
+          \`oauth_sid\` VARCHAR(100) NOT NULL DEFAULT '' COMMENT 'OAuth sid',
+          \`ip\` VARCHAR(45) NOT NULL DEFAULT '' COMMENT '요청 IP',
+          \`note\` VARCHAR(500) NOT NULL DEFAULT '' COMMENT '메모',
+          \`extra_json\` TEXT NULL COMMENT '추가 JSON',
+          PRIMARY KEY (\`log_no\`),
+          KEY \`idx_chain_id\` (\`chain_id\`),
+          KEY \`idx_mb_id\` (\`mb_id\`(100)),
+          KEY \`idx_provider_created\` (\`provider\`, \`created_at\`),
+          KEY \`idx_status\` (\`status\`),
+          KEY \`idx_identifiers\` (\`provider\`, \`old_identifier\`(80), \`new_identifier\`(80))
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='소셜 OAuth 키 전환 감사 로그'`
       );
 
       _ensured = true;
