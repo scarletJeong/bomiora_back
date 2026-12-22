@@ -47,6 +47,8 @@ class SocialAuthService {
       profileImageUrl: String(body.profileImageUrl || body.photoUrl || '').trim(),
       gender: body.gender,
       birthday: body.birthday || body.birth,
+      phone: normalizePhone(body.mobile || body.phone || body.mb_hp),
+      oauthKey: String(body.oauthKey || body.oauth_key || '').trim().toLowerCase(),
     };
   }
 
@@ -122,7 +124,7 @@ class SocialAuthService {
     user.lastLoginAt = getKstDateTimeString();
     const updatedUser = await userRepository.update(user);
 
-    if (provider && identifier) {
+    if (provider && identifier && !profileMeta.keepIdentifier) {
       try {
         await socialProfileRepository.upsertProfile(user.mbId, provider, {
           identifier,
@@ -130,6 +132,15 @@ class SocialAuthService {
           photoUrl: profileMeta.profileImageUrl || '',
           email: profileMeta.email || '',
         });
+        if (provider === 'naver' && profileMeta.oauthKey === 'new') {
+          await socialProfileRepository.setNewIdentifier(user.mbId, provider, identifier, {
+            email: profileMeta.email,
+            name: profileMeta.name,
+            nickname: profileMeta.nickname,
+            phone: profileMeta.phone,
+            ip: clientIp,
+          });
+        }
       } catch (e) {
         console.warn('[SOCIAL LOGIN] social_profiles 갱신 스킵:', e?.message || e);
       }
@@ -193,6 +204,10 @@ class SocialAuthService {
       };
     }
 
+    if (payload.provider === 'naver' && payload.oauthKey === 'new') {
+      return this.loginWithNewNaverKey(req, payload);
+    }
+
     const { user } = await this.resolveMemberBySocial(
       payload.provider,
       payload.identifier
@@ -208,6 +223,191 @@ class SocialAuthService {
     return {
       status: 200,
       body: await this.completeLogin(user, req, payload.provider, payload.identifier, payload),
+    };
+  }
+
+  maskEmail(email) {
+    const value = String(email || '').trim();
+    const at = value.indexOf('@');
+    if (at <= 1) return value ? '***' : '';
+    return `${value.slice(0, 2)}***${value.slice(at)}`;
+  }
+
+  maskPhone(phone) {
+    const digits = String(phone || '').replace(/[^0-9]/g, '');
+    if (digits.length < 8) return '';
+    return `${digits.slice(0, 3)}-****-${digits.slice(-4)}`;
+  }
+
+  async loginWithNewNaverKey(req, payload) {
+    const socialRow = await socialProfileRepository.findByProviderAndNewIdentifier(
+      'naver',
+      payload.identifier
+    );
+    if (socialRow?.mb_id) {
+      const user = await userRepository.findByMbId(socialRow.mb_id);
+      if (user) {
+        return {
+          status: 200,
+          body: await this.completeLogin(user, req, 'naver', payload.identifier, {
+            ...payload,
+            keepIdentifier: true,
+          }),
+        };
+      }
+    }
+
+    const candidates = await socialProfileRepository.findNaverCandidates({
+      email: payload.email,
+      phone: payload.phone,
+    });
+
+    return {
+      status: 200,
+      body: {
+        success: false,
+        needLink: true,
+        code: 'SOCIAL_NEED_LINK',
+        message: '기존 네이버 회원이면 휴대폰 인증 후 연결해 주세요.',
+        provider: 'naver',
+        identifier: payload.identifier,
+        oauthKey: 'new',
+        email: payload.email || '',
+        candidates: candidates.map((row) => ({
+          mbId: row.mb_id,
+          name: row.mb_name || '',
+          maskedEmail: this.maskEmail(row.mb_email),
+          maskedPhone: this.maskPhone(row.mb_hp),
+        })),
+      },
+    };
+  }
+
+  async linkNaver(req) {
+    const identifier = String(req.body?.identifier || req.body?.naverId || '').trim();
+    const otpToken = String(req.body?.otpToken || '').trim();
+    const phone = normalizePhone(req.body?.phone || req.body?.mb_hp);
+    const phoneDigits = phone.replace(/[^0-9]/g, '');
+    const chainId = crypto.randomBytes(8).toString('hex');
+    const ip = getClientIp(req);
+    const logBase = {
+      provider: 'naver',
+      chainId,
+      newIdentifier: identifier,
+      oauthEmail: req.body?.email,
+      oauthName: req.body?.name || req.body?.nickname,
+      oauthPhone: phone,
+      ip,
+    };
+
+    if (!identifier || !otpToken || phoneDigits.length < 10) {
+      await socialProfileRepository.insertMigrationLog({
+        ...logBase,
+        status: 'failed',
+        migrationStep: 'new_identifier_update',
+        note: 'new_identifier UPDATE 실패. 네이버 계정과 인증된 휴대폰이 필요합니다.',
+      });
+      return {
+        status: 400,
+        body: { success: false, message: '네이버 계정과 인증된 휴대폰이 필요합니다.' },
+      };
+    }
+
+    const otpRepository = require('../../../auth/repositories/OtpRepository');
+    const otp = await otpRepository.findByToken(otpToken);
+    const otpPhone = String(otp?.mb_hp || '').replace(/[^0-9]/g, '');
+    if (!otp || String(otp.verified_yn) !== 'Y' || String(otp.otp_purpose) !== 'social_link') {
+      await socialProfileRepository.insertMigrationLog({
+        ...logBase,
+        status: 'failed',
+        migrationStep: 'new_identifier_update',
+        note: 'new_identifier UPDATE 실패. 휴대폰 인증을 먼저 완료해 주세요.',
+      });
+      return {
+        status: 400,
+        body: { success: false, message: '휴대폰 인증을 먼저 완료해 주세요.' },
+      };
+    }
+    if (otpPhone !== phoneDigits) {
+      await socialProfileRepository.insertMigrationLog({
+        ...logBase,
+        status: 'failed',
+        migrationStep: 'new_identifier_update',
+        note: 'new_identifier UPDATE 실패. 인증한 휴대폰 번호와 다릅니다.',
+      });
+      return {
+        status: 400,
+        body: { success: false, message: '인증한 휴대폰 번호와 다릅니다.' },
+      };
+    }
+
+    const already = await socialProfileRepository.findByProviderAndNewIdentifier('naver', identifier);
+    if (already?.mb_id) {
+      await socialProfileRepository.insertMigrationLog({
+        ...logBase,
+        mbId: already.mb_id,
+        mpNo: already.mp_no,
+        oldIdentifier: already.identifier,
+        status: 'failed',
+        migrationStep: 'new_identifier_update',
+        note: 'new_identifier UPDATE 생략. 이미 연결된 네이버 계정입니다.',
+      });
+      return {
+        status: 409,
+        body: { success: false, message: '이미 연결된 네이버 계정입니다. 로그인해 주세요.' },
+      };
+    }
+
+    const candidates = await socialProfileRepository.findNaverCandidates({
+      email: '',
+      phone,
+    });
+    const matched = candidates.find((row) => {
+      const digits = String(row.mb_hp || '').replace(/[^0-9]/g, '');
+      return digits === phoneDigits;
+    });
+    if (!matched?.mb_id) {
+      await socialProfileRepository.insertMigrationLog({
+        ...logBase,
+        status: 'failed',
+        migrationStep: 'new_identifier_update',
+        note: 'new_identifier UPDATE 실패. 휴대폰과 일치하는 기존 네이버 회원이 없습니다.',
+      });
+      return {
+        status: 200,
+        body: {
+          success: false,
+          needRegister: true,
+          message: '휴대폰과 일치하는 기존 네이버 회원이 없습니다. 처음이면 회원가입을 진행해 주세요.',
+        },
+      };
+    }
+
+    await socialProfileRepository.setNewIdentifier(matched.mb_id, 'naver', identifier, {
+      chainId,
+      email: req.body?.email,
+      name: req.body?.name,
+      nickname: req.body?.nickname,
+      phone,
+      ip,
+    });
+    const user = await userRepository.findByMbId(matched.mb_id);
+    if (!user) {
+      return {
+        status: 404,
+        body: { success: false, message: '연결할 회원을 찾지 못했습니다.' },
+      };
+    }
+
+    return {
+      status: 200,
+      body: await this.completeLogin(user, req, 'naver', identifier, {
+        email: req.body?.email,
+        nickname: req.body?.nickname,
+        name: req.body?.name,
+        profileImageUrl: req.body?.profileImageUrl,
+        keepIdentifier: true,
+      }),
     };
   }
 
@@ -302,6 +502,23 @@ class SocialAuthService {
           message: '이미 연결된 소셜 계정입니다. 로그인해 주세요.',
         },
       };
+    }
+
+    if (provider === 'naver' && String(req.body?.oauthKey || '').toLowerCase() === 'new') {
+      const existingNaver = await socialProfileRepository.findNaverCandidates({
+        email: req.body?.email,
+        phone,
+      });
+      if (existingNaver.length > 0) {
+        return {
+          status: 409,
+          body: {
+            success: false,
+            needLink: true,
+            message: '기존 네이버 회원이 있습니다. 휴대폰 인증 후 기존 계정에 연결해 주세요.',
+          },
+        };
+      }
     }
 
     const mbId = getSocialConvertId(identifier, provider);
@@ -459,6 +676,15 @@ class SocialAuthService {
         email,
         name,
       });
+      if (provider === 'naver' && String(req.body?.oauthKey || '').toLowerCase() === 'new') {
+        await socialProfileRepository.setNewIdentifier(mbId, provider, identifier, {
+          email,
+          name,
+          nickname: mbNick,
+          phone,
+          ip: clientIp,
+        });
+      }
 
       const user = await userRepository.findByMbId(mbId);
       if (!user) {

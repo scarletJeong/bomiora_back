@@ -53,6 +53,19 @@ class SocialAuthController {
     }
   }
 
+  async linkNaver(req, res) {
+    try {
+      const result = await socialAuthService.linkNaver(req);
+      return res.status(result.status).json(result.body);
+    } catch (error) {
+      console.error('❌ [SocialAuthController.linkNaver] 오류:', error);
+      return res.status(500).json({
+        success: false,
+        message: '네이버 계정 연결 중 오류가 발생했습니다.',
+      });
+    }
+  }
+
   async register(req, res) {
     try {
       const result = await socialAuthService.register(req);

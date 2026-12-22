@@ -11,7 +11,7 @@ class NaverOAuthService {
       throw new Error('NAVER_CLIENT_ID / NAVER_CLIENT_SECRET 설정이 필요합니다.');
     }
 
-    return { clientId, clientSecret, callbackUrl };
+    return { clientId, clientSecret, callbackUrl, oauthKey: 'new' };
   }
 
   getAllowedReturnOrigins() {
@@ -126,9 +126,11 @@ class NaverOAuthService {
       nickname: this.nullIfEmpty(profile.nickname),
       name: this.nullIfEmpty(profile.name),
       profileImageUrl: this.nullIfEmpty(profile.profile_image),
+      mobile: this.nullIfEmpty(profile.mobile),
       gender,
       birthday,
       accessToken: accessToken || null,
+      oauthKey: 'new',
     };
   }
 

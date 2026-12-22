@@ -13,6 +13,7 @@ const OTP_PURPOSES = new Set([
   'password_find',
   'profile_phone',
   'social_signup',
+  'social_link',
 ]);
 
 function userOtpSendMessage(raw) {

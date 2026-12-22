@@ -29,6 +29,7 @@ router.get('/kakao/callback', (req, res) => kakaoOAuthController.callback(req, r
 router.get('/kakao/result/:token', (req, res) => kakaoOAuthController.result(req, res));
 router.post('/social/login', (req, res) => socialAuthController.login(req, res));
 router.post('/social/register', (req, res) => socialAuthController.register(req, res));
+router.post('/social/link-naver', (req, res) => socialAuthController.linkNaver(req, res));
 router.post('/check-email', (req, res) => userController.checkEmail(req, res));
 router.post('/check-dup-info', (req, res) => userController.checkDupInfo(req, res));
 

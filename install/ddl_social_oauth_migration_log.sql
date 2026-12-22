@@ -1,0 +1,26 @@
+-- 소셜 OAuth 키 전환 감사 로그. new_identifier UPDATE 성공/실패를 모두 남긴다.
+CREATE TABLE IF NOT EXISTS `bomiora_social_oauth_migration_log` (
+  `log_no`         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '로그 PK',
+  `mb_id`          VARCHAR(255)    NOT NULL DEFAULT '' COMMENT '회원 ID',
+  `provider`       VARCHAR(20)     NOT NULL DEFAULT '' COMMENT 'Kakao|Naver',
+  `status`         VARCHAR(20)     NOT NULL DEFAULT 'pending' COMMENT 'pending|success|failed',
+  `migration_step` VARCHAR(30)     NOT NULL DEFAULT '' COMMENT 'chain_start|target_oauth|completed|legacy_not_found|chain_skipped',
+  `chain_id`       VARCHAR(32)     NOT NULL DEFAULT '' COMMENT '한 번의 마이그레이션 시도 묶음 ID',
+  `created_at`     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '기록 시각',
+  `mp_no`          INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT 'member_social_profiles.mp_no (연결된 소셜 프로필 row)',
+  `old_identifier` VARCHAR(255)    NOT NULL DEFAULT '' COMMENT '구 앱 OAuth identifier',
+  `new_identifier` VARCHAR(255)    NOT NULL DEFAULT '' COMMENT '신 앱 OAuth identifier',
+  `oauth_email`    VARCHAR(255)    NOT NULL DEFAULT '' COMMENT '해당 로그 단계 OAuth 프로필 이메일 (completed=신 키)',
+  `oauth_name`     VARCHAR(255)    NOT NULL DEFAULT '' COMMENT '해당 로그 단계 OAuth 이름/닉네임 (completed=신 키)',
+  `oauth_phone`    VARCHAR(50)     NOT NULL DEFAULT '' COMMENT '해당 로그 단계 OAuth 휴대폰 (completed=신 키)',
+  `oauth_sid`      VARCHAR(100)    NOT NULL DEFAULT '' COMMENT 'OAuth identifier 파생 sid (참고용, mb_id 아님)',
+  `ip`             VARCHAR(45)     NOT NULL DEFAULT '' COMMENT '요청 IP',
+  `note`           VARCHAR(500)    NOT NULL DEFAULT '' COMMENT '단계별 메모',
+  `extra_json`     TEXT            NULL COMMENT 'OAuth 프로필 스냅샷 JSON',
+  PRIMARY KEY (`log_no`),
+  KEY `idx_chain_id` (`chain_id`),
+  KEY `idx_mb_id` (`mb_id`(100)),
+  KEY `idx_provider_created` (`provider`, `created_at`),
+  KEY `idx_status` (`status`),
+  KEY `idx_identifiers` (`provider`, `old_identifier`(80), `new_identifier`(80))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='소셜 OAuth 키 전환 마이그레이션 감사 로그';
