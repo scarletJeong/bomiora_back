@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const pool = require('../config/database');
 
 let _ensured = false;
@@ -55,6 +57,26 @@ async function indexExists(table, indexName) {
     [table, indexName]
   );
   return rows.length > 0;
+}
+
+async function ensureReserveTables() {
+  const sqlPath = path.join(__dirname, '../../install/ddl_reserve.sql');
+  if (!fs.existsSync(sqlPath)) {
+    console.warn('[SchemaEnsure] install/ddl_reserve.sql 없음 — 병원예약 테이블 스킵');
+    return;
+  }
+  const sql = fs.readFileSync(sqlPath, 'utf8');
+  const statements = sql
+    .split(';')
+    .map((part) => part.replace(/--.*$/gm, '').trim())
+    .filter((part) => /^CREATE TABLE IF NOT EXISTS/i.test(part));
+  for (const statement of statements) {
+    const match = statement.match(/CREATE TABLE IF NOT EXISTS `([^`]+)`/i);
+    const table = match ? match[1] : '';
+    if (table && (await tableExists(table))) continue;
+    await pool.query(statement);
+    if (table) console.log(`[SchemaEnsure] ${table} 테이블 생성`);
+  }
 }
 
 async function ensureIndex(table, indexName, ddl) {
@@ -589,6 +611,8 @@ async function ensureAppSchema() {
           KEY \`idx_identifiers\` (\`provider\`, \`old_identifier\`(80), \`new_identifier\`(80))
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='소셜 OAuth 키 전환 감사 로그'`
       );
+
+      await ensureReserveTables();
 
       _ensured = true;
       console.log('[SchemaEnsure] ensureAppSchema 완료');
